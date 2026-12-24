@@ -90,8 +90,8 @@ An interactive, full-stack 3D space exploration, astrophysics simulation, geospa
 
 ### 1. Clone & Start Frontend (Works Standalone Offline)
 ```bash
-git clone https://github.com/<your-username>/CosmoVerse.git
-cd CosmoVerse
+git clone https://github.com/shubhamshewalkar14-cpu/Cosmo_verse.git
+cd Cosmo_verse
 npm install       # Also auto-copies CesiumJS static assets via postinstall
 npm run dev
 ```
