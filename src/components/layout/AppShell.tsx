@@ -39,15 +39,25 @@ export function AppShell() {
     };
   }, [backgroundAudio]);
 
+  const refreshHealth = () => {
+    checkBackendHealth().then((h) => setBackendOnline(h.status === 'ok'));
+  };
+
   useEffect(() => {
     let active = true;
     checkBackendHealth().then((h) => {
       if (active) setBackendOnline(h.status === 'ok');
     });
+    const pollId = window.setInterval(() => {
+      checkBackendHealth().then((h) => {
+        if (active) setBackendOnline(h.status === 'ok');
+      });
+    }, 30000);
     const handler = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener('fullscreenchange', handler);
     return () => {
       active = false;
+      window.clearInterval(pollId);
       document.removeEventListener('fullscreenchange', handler);
     };
   }, []);
@@ -123,22 +133,24 @@ export function AppShell() {
             <span className="hidden xl:inline-flex items-center rounded border border-sky-400/15 bg-slate-900/70 px-2 py-0.5 font-mono text-[10px] text-slate-400">
               Ctrl+K
             </span>
-            <div
+            <button
+              type="button"
+              onClick={refreshHealth}
               className={cn(
-                'hidden sm:inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider border',
+                'hidden sm:inline-flex items-center gap-1.5 rounded px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider border transition-opacity hover:opacity-85 focus-ring',
                 backendOnline
                   ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
                   : 'border-amber-400/25 bg-amber-500/10 text-amber-200'
               )}
               title={
                 backendOnline
-                  ? 'FastAPI backend connected for live NASA, CelesTrak & Gemini APIs'
-                  : 'Running standalone with bundled offline astronomy datasets'
+                  ? 'FastAPI backend connected (click to re-check)'
+                  : 'Running standalone with bundled offline datasets (click to retry)'
               }
             >
               {backendOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
               {backendOnline ? 'API Connected' : 'Offline Dataset'}
-            </div>
+            </button>
 
             <button
               type="button"

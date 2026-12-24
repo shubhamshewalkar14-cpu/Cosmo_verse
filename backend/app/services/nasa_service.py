@@ -41,9 +41,9 @@ async def get_apod() -> dict:
             return result
     except Exception as exc:
         logger.warning("NASA APOD unavailable: %s", exc)
-        return {
+        fallback = {
             "title": "NASA APOD Temporarily Unavailable",
-            "explanation": "Could not reach api.nasa.gov. Configure NASA_API_KEY in backend/.env and check outbound network access.",
+            "explanation": "Could not reach api.nasa.gov (rate-limited or offline). Configure NASA_API_KEY in backend/.env for higher quotas.",
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "url": "",
             "media_type": "image",
@@ -51,6 +51,9 @@ async def get_apod() -> dict:
             "source": "Backend Offline Fallback (No fabricated image)",
             "fetched_at": fetched_at,
         }
+        # Negative-cache briefly (5 min) so repeated dashboard loads remain snappy
+        api_cache.set("nasa:apod", fallback, ttl=300)
+        return fallback
 
 
 async def get_neo_feed() -> dict:

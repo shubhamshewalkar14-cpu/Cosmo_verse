@@ -2,53 +2,67 @@
 
 **The Universe Is Yours to Explore.**
 
-CosmoVerse is an interactive full-stack 3D space exploration, astrophysics simulation, and astronomy education platform built with **React, TypeScript, Three.js / React Three Fiber, Tailwind CSS, Zustand, Satellite.js, Recharts, FastAPI, PostgreSQL, NASA public APIs, CelesTrak orbital elements, and Gemini AI**.
+CosmoVerse is a full-stack interactive 3D space exploration, astrophysics simulation, and astronomy education platform built with **React 18, TypeScript, Vite, Tailwind CSS, Three.js / React Three Fiber, GLSL shaders, Zustand, Recharts, Satellite.js, FastAPI, SQLAlchemy, PostgreSQL/SQLite, NASA public APIs, CelesTrak orbital data, and Gemini AI**.
 
 ---
 
-## Key Features (12 Working Modules + Cinematic Landing)
+## Architecture Overview
 
-1. **Cinematic Landing Page** – Interactive 3D Earth & Moon hero, starfield, branding, feature previews, astronomy facts, and mission highlights.
-2. **Mission Control** – NASA APOD (live via backend, honest offline fallback when disconnected), Near-Earth Objects, featured planet, space briefings, events, recent/saved objects, and guided tour.
-3. **Interactive 3D Solar System** – Sun, 8 planets, Pluto, major moons, and instanced asteroid belt with Keplerian elliptical orbits, axial tilt, Saturn’s rings, Earth’s atmosphere & clouds, play/pause/reverse/speed/reset, follow-planet camera, and **Educational vs. Realistic scale**.
-4. **Planet Explorer** – Rotatable 3D inspector for every body, physical telemetry, Recharts atmospheric composition, side-by-side planet comparison tool, and Earth-weight calculator.
-5. **Galaxy Explorer** – Procedural 3D representations of Milky Way (with Solar System marker), Andromeda, Triangulum, Whirlpool, and Sombrero with adjustable density and rotation.
-6. **Black Hole Simulator** – Dark event horizon, custom GLSL accretion disk shader with Doppler approximation, gravitational lensing halo approximation, relativistic plasma jets, live **Schwarzschild radius** (`r_s = 2GM/c²`) and **time dilation** calculators.
-7. **Gravity & Orbital Mechanics Sandbox** – Symplectic **Velocity Verlet** N-body physics running in a Web Worker with 8 presets (Sun–Earth, Earth–Moon, Binary Stars, Three-Body Problem, Planetary Collision, Asteroid Flyby, Gravitational Slingshot, Mini Solar System), live kinetic/potential/total energy telemetry, collision merging, velocity/gravity vectors, and custom body spawning.
-8. **Satellite Tracker** – 3D Earth with **SGP4** orbital propagation via `satellite.js` for ISS, Hubble, GPS, NOAA weather satellites, and Starlink, featuring ground tracks, orbital arcs, search/filter, tracking camera, and stale-TLE warnings.
-9. **Space Mission Explorer** – Chronological timeline and interactive 3D trajectory diagrams for Apollo 11, Voyager 1 & 2, JWST, Hubble, Perseverance, Parker Solar Probe, Artemis, and **ISRO** programs (**Chandrayaan-1, Mangalyaan, Chandrayaan-3, Aditya-L1**).
-10. **Cosmic Events** – Filterable calendar of annual meteor showers, historical/confirmed eclipses, conjunctions, supermoons, and JPL-tracked asteroid encounters without fabricated future predictions.
-11. **Cosmo AI Space Assistant** – Context-aware Gemini assistant routed through FastAPI, with an always-available curated offline astronomy knowledge engine.
-12. **Astronomy Encyclopedia & Learning Hub** – 13 searchable categories, bookmarks, interactive astronomy quiz, and unlockable exploration achievements.
-13. **Settings** – Graphics quality presets (`low`, `medium`, `high`, `ultra`), star density, bloom intensity, camera sensitivity, units, scale mode, learning mode, reduced motion, and optional Web Audio sound/ambient synth.
+```text
+┌────────────────────────────────────────────────────────────────┐
+│   React 18 + TypeScript + Vite SPA (localhost:5174)            │
+│   ├─ 16 Interactive Modules + Landing Hero + Ctrl+K Palette    │
+│   ├─ Three.js / R3F + Custom GLSL Shaders + Postprocessing     │
+│   ├─ Local 2K CC BY 4.0 Planetary Textures (public/textures/)  │
+│   ├─ Velocity Verlet N-Body Web Worker (gravityWorker.ts)      │
+│   ├─ Satellite.js SGP4 Orbital Propagator                      │
+│   └─ Offline-First API Client (timeout + graceful fallback)    │
+└───────────────────────────┬────────────────────────────────────┘
+                            │ REST / JSON (CORS-validated)
+┌───────────────────────────▼────────────────────────────────────┐
+│   Python FastAPI Backend (localhost:8000)                      │
+│   ├─ TTL Cache + Negative Caching + Per-IP Rate Limiter        │
+│   ├─ NASA Exoplanet Archive TAP API (pscomppars, 6,488+ rows)  │
+│   ├─ NASA APOD & NeoWs API Integration                         │
+│   ├─ CelesTrak GP/TLE Orbital Elements Integration             │
+│   ├─ Gemini AI Space Assistant (with curated offline engine)   │
+│   └─ SQLAlchemy ORM (PostgreSQL prod / SQLite dev fallback)    │
+└────────────────────────────────────────────────────────────────┘
+```
 
 ---
 
-## Quick Start (Frontend Only – Offline-Ready)
+## All 16 Modules + Landing Page
 
-All 3D simulations, procedural planetary textures, physics sandbox, SGP4 satellite snapshots, encyclopedia, quizzes, and offline Cosmo AI work immediately without needing external API keys or a running backend.
+1. **Landing Page** (`/`) – Interactive 3D Earth & Moon hero with real 2K textures, city-lights terminator, feature previews, sourced facts, and mission highlights.
+2. **Mission Control** (`/dashboard`) – NASA APOD, NEO feed, featured world, space briefings, cosmic events, recent/saved objects, guided tour.
+3. **Solar System Explorer** (`/solar-system`) – Keplerian orbits, axial tilt, Asteroid & Kuiper Belts, Educational vs Realistic scale, date picker, orbit opacity, **Spacecraft Flight Mode (WASD/Q/E/Shift)**, camera presets, and collapsible info panel.
+4. **Planet Explorer** (`/planets`) – Real 2K textured worlds, **Daylight / Night / Realistic** illumination switcher, Earth day/night city-lights & sunlit cloud shader, Saturn ring shadows, atmosphere Recharts chart, planet comparison tool, and Earth-weight calculator.
+5. **Galaxy Explorer** (`/galaxy`) – Custom GLSL circular star-sprite shaders, dust lanes, nebula knots, Milky Way (Solar System marker), Andromeda, Triangulum, Whirlpool, Sombrero, and camera presets.
+6. **Black Hole Simulator** (`/black-hole`) – Turbulent fBm accretion disk shader, photon/Einstein ring lensing approximation, Doppler beaming, relativistic jets, temperature (K), brightness, inclination, **Schwarzschild radius** & **time dilation** calculators.
+7. **Satellite Tracker** (`/satellites`) – SGP4 propagation via `satellite.js` for ISS, Hubble, NOAA weather, GPS, and Starlink with orbital rings, ground tracks, Day/Night/Real Earth toggle, and stale-TLE warnings.
+8. **Gravity Sandbox** (`/gravity-sandbox`) – Symplectic Velocity Verlet N-body engine in a Web Worker, 8 experiment presets, custom body spawning, collision merging, energy telemetry chart, and **Save / Load / JSON Export**.
+9. **Space Missions** (`/missions`) – Chronological timeline and 3D educational trajectories for Apollo 11, Voyager 1 & 2, JWST, Hubble, Perseverance, Parker Solar Probe, Artemis, and **ISRO** (**Chandrayaan-1, Mangalyaan, Chandrayaan-3, Aditya-L1**).
+10. **Cosmic Events** (`/events`) – Documented annual meteor showers, historical eclipses, conjunctions, supermoons, and JPL-tracked asteroid flybys.
+11. **Exoplanet Explorer** (`/exoplanets`) – **Live NASA Exoplanet Archive (`pscomppars`)** integration (`6,488+` confirmed planets, search, filters, sorting, pagination, disk cache, uncertainties, missing values marked `Not Available`) + deterministic procedural 3D **ExoplanetRenderer** across 6 planet classes.
+12. **Stellar Evolution Simulator** (`/stellar-evolution`) – Mass-driven evolutionary pathway from molecular nebula through white dwarf, neutron star, or black hole.
+13. **Eclipse Simulator** (`/eclipses`) – Interactive solar/lunar alignment with umbra shadow cone.
+14. **Surface Explorer** (`/surface`) – Illustrative procedural Mars & Moon horizon vistas.
+15. **Cosmo AI Assistant** (`/assistant`) – Gemini-ready FastAPI chat with offline curated astronomy knowledge fallback.
+16. **Encyclopedia & Learning Hub** (`/encyclopedia`) – 13 searchable categories, bookmarks, interactive quiz, and achievements.
+17. **Settings** (`/settings`) – Graphics presets (`low`/`medium`/`high`/`ultra`), star density, bloom, camera sensitivity, units, scale, learning mode, reduced motion, Web Audio toggle, and **optional live FPS & frame-time monitor**.
 
+---
+
+## Quick Start
+
+### Frontend
 ```bash
 npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`.
-
-### Frontend Scripts
-
-```bash
-npm run dev        # Start Vite dev server
-npm run typecheck  # Run TypeScript type check
-npm run test       # Run Vitest unit & component tests
-npm run build      # Type-check & build production bundle
-npm run preview    # Preview production dist/
-```
-
----
-
-## Optional Backend Setup (FastAPI + NASA + CelesTrak + Gemini + PostgreSQL)
-
+### Backend (Optional for live NASA, CelesTrak, Exoplanets & Gemini APIs)
 ```bash
 cd backend
 python -m venv .venv
@@ -56,37 +70,27 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env to add NASA_API_KEY, GEMINI_API_KEY, and PostgreSQL DATABASE_URL
 uvicorn app.main:app --reload --port 8000
 ```
 
-Interactive OpenAPI docs: `http://localhost:8000/docs`
+- Swagger API Docs: `http://localhost:8000/docs`
+- Environment Templates: [`.env.example`](./.env.example), [`backend/.env.example`](./backend/.env.example)
 
-Run backend tests:
+---
+
+## Verification Commands
 
 ```bash
-cd backend
-pytest
+npm run typecheck    # TypeScript check
+npm run test         # Vitest unit & component suite (6 files, 21 tests)
+npm run build        # Production Vite bundle
+cd backend && python -m pytest -v   # FastAPI backend suite (4 tests)
 ```
 
-> **Note:** Private API keys (`GEMINI_API_KEY`, `NASA_API_KEY`, `SECRET_KEY`) live exclusively in `backend/.env` and are never exposed to the browser bundle. If PostgreSQL is unavailable in local dev, SQLAlchemy cleanly falls back to `sqlite:///./cosmoverse.db`.
-
 ---
 
-## Deployment
-
-- **Frontend**: Run `npm run build` and deploy `dist/` to Vercel, Netlify, or Cloudflare Pages. Set `VITE_API_BASE_URL` to your deployed FastAPI origin.
-- **Backend**: Build and run `backend/Dockerfile` on Render, Railway, Fly.io, or Cloud Run with `DATABASE_URL`, `CORS_ORIGINS`, `NASA_API_KEY`, `GEMINI_API_KEY`, and `SECRET_KEY` configured as environment secrets.
-
----
-
-## Scientific Integrity Notice
-
-Every view clearly tags its data provenance:
-- **LIVE** – Fetched from NASA or CelesTrak via the FastAPI backend.
-- **CACHED** – Cached API response or bundled reference snapshot (stale TLEs are explicitly flagged).
-- **HISTORICAL** – Documented scientific constants, mission archives, and confirmed astronomical references.
-- **SIMULATED** – Interactive procedural visualizations, educational scale models, and physics sandbox runs.
-- **ESTIMATE** – SGP4 orbital positions calculated from Two-Line Element sets.
-
-See [ARCHITECTURE.md](./ARCHITECTURE.md) and [ASSET_ATTRIBUTION.md](./ASSET_ATTRIBUTION.md) for engineering details.
+## Scientific Integrity & Attribution
+- Every view labels provenance: **`LIVE`**, **`CACHED`**, **`HISTORICAL`**, **`SIMULATED`**, or **`ESTIMATE`**.
+- Missing NASA Exoplanet Archive measurements remain `null` and render as **`Not Available`**.
+- Procedural exoplanet and galaxy visuals are explicitly labeled as artist-inspired educational representations.
+- See [ASSET_ATTRIBUTION.md](./ASSET_ATTRIBUTION.md), [ARCHITECTURE.md](./ARCHITECTURE.md), and [FINAL_AUDIT_REPORT.md](./FINAL_AUDIT_REPORT.md).

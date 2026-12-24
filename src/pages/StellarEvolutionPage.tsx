@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import * as THREE from 'three';
 import { OrbitControls } from '@react-three/drei';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { Starfield } from '@/components/three/Starfield';
@@ -95,7 +96,7 @@ export default function StellarEvolutionPage() {
               {current.name === 'Black Hole' && (
                 <mesh rotation={[Math.PI / 2 - 0.15, 0, 0]}>
                   <ringGeometry args={[1.38, 2.2, 64]} />
-                  <meshBasicMaterial color="#f59e0b" transparent opacity={0.75} side={2} />
+                  <meshBasicMaterial color="#f59e0b" transparent opacity={0.75} side={THREE.DoubleSide} />
                 </mesh>
               )}
               <OrbitControls enablePan={false} minDistance={3.2} maxDistance={14} />

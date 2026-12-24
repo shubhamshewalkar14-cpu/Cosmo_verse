@@ -217,6 +217,10 @@ export function SolarSystemScene({
   const velocityRef = useRef(new THREE.Vector3());
   const flyFramesRef = useRef(0);
   const desiredCamRef = useRef(new THREE.Vector3(0, 28, 58));
+  const tmpForward = useRef(new THREE.Vector3());
+  const tmpRight = useRef(new THREE.Vector3());
+  const tmpUp = useRef(new THREE.Vector3(0, 1, 0));
+  const tmpOrigin = useRef(new THREE.Vector3(0, 0, 0));
 
   const sun = SOLAR_SYSTEM_DATA[0];
   const planets = SOLAR_SYSTEM_DATA.slice(1);
@@ -266,18 +270,16 @@ export function SolarSystemScene({
     }
 
     if (flightMode) {
-      const forward = new THREE.Vector3();
-      camera.getWorldDirection(forward);
-      const right = new THREE.Vector3().crossVectors(forward, camera.up).normalize();
-      const up = new THREE.Vector3(0, 1, 0);
+      camera.getWorldDirection(tmpForward.current);
+      tmpRight.current.crossVectors(tmpForward.current, camera.up).normalize();
       const accel = (keysRef.current.has('shift') ? 38 : 16) * safeDelta;
 
-      if (keysRef.current.has('w')) velocityRef.current.addScaledVector(forward, accel);
-      if (keysRef.current.has('s')) velocityRef.current.addScaledVector(forward, -accel);
-      if (keysRef.current.has('d')) velocityRef.current.addScaledVector(right, accel);
-      if (keysRef.current.has('a')) velocityRef.current.addScaledVector(right, -accel);
-      if (keysRef.current.has('e')) velocityRef.current.addScaledVector(up, accel);
-      if (keysRef.current.has('q')) velocityRef.current.addScaledVector(up, -accel);
+      if (keysRef.current.has('w')) velocityRef.current.addScaledVector(tmpForward.current, accel);
+      if (keysRef.current.has('s')) velocityRef.current.addScaledVector(tmpForward.current, -accel);
+      if (keysRef.current.has('d')) velocityRef.current.addScaledVector(tmpRight.current, accel);
+      if (keysRef.current.has('a')) velocityRef.current.addScaledVector(tmpRight.current, -accel);
+      if (keysRef.current.has('e')) velocityRef.current.addScaledVector(tmpUp.current, accel);
+      if (keysRef.current.has('q')) velocityRef.current.addScaledVector(tmpUp.current, -accel);
 
       velocityRef.current.multiplyScalar(Math.pow(0.22, safeDelta));
       camera.position.addScaledVector(velocityRef.current, safeDelta * 4);
@@ -286,7 +288,7 @@ export function SolarSystemScene({
         controlsRef.current.update();
       }
       if (onFlightTelemetry) {
-        const tgt = positionsMap.current[selectedId] || new THREE.Vector3();
+        const tgt = positionsMap.current[selectedId] || tmpOrigin.current;
         onFlightTelemetry(velocityRef.current.length(), camera.position.distanceTo(tgt));
       }
       return;
@@ -295,7 +297,7 @@ export function SolarSystemScene({
     if (flyFramesRef.current > 0 && controlsRef.current) {
       const alpha = reducedMotion ? 1 : Math.min(1, safeDelta * 4.5);
       camera.position.lerp(desiredCamRef.current, alpha);
-      controlsRef.current.target.lerp(new THREE.Vector3(0, 0, 0), alpha);
+      controlsRef.current.target.lerp(tmpOrigin.current, alpha);
       controlsRef.current.update();
       flyFramesRef.current--;
       return;
