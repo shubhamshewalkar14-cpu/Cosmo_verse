@@ -1,0 +1,91 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #03050a;
+    color: #e2e8f0;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Custom subtle scrollbars */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: rgba(6, 10, 20, 0.6);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgba(56, 189, 248, 0.25);
+    border-radius: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgba(56, 189, 248, 0.45);
+  }
+}
+
+@layer components {
+  .glass-panel {
+    @apply bg-[#070d1b]/75 backdrop-blur-md border border-sky-400/15 shadow-panel;
+  }
+
+  .glass-panel-strong {
+    @apply bg-[#070d1b]/90 backdrop-blur-xl border border-sky-400/20 shadow-panel;
+  }
+
+  .glass-hover {
+    @apply transition-colors duration-200 hover:border-sky-400/35 hover:bg-[#0b152a]/85;
+  }
+
+  .cosmic-grid {
+    background-image:
+      linear-gradient(rgba(56, 189, 248, 0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56, 189, 248, 0.03) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .text-glow {
+    text-shadow: 0 0 24px rgba(56, 189, 248, 0.35);
+  }
+
+  .hud-label {
+    @apply font-mono text-[10px] uppercase tracking-[0.18em] text-sky-300/70;
+  }
+
+  .hud-value {
+    @apply font-mono text-sm font-medium text-slate-100 tabular-nums;
+  }
+
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60 focus-visible:ring-offset-2 focus-visible:ring-offset-[#03050a];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reduced motion user toggle */
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

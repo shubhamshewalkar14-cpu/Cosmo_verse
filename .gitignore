@@ -1,0 +1,20 @@
+# Dependencies
+node_modules/
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+*.pyc
+
+# Builds
+dist/
+.vite/
+
+# Local secrets & runtime DB
+.env
+backend/.env
+backend/*.db
+.pytest_cache/
+
+# OS
+.DS_Store
+Thumbs.db

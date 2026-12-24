@@ -1,0 +1,59 @@
+import React from 'react';
+import { Canvas } from '@react-three/fiber';
+import { EffectComposer, Bloom } from '@react-three/postprocessing';
+import * as THREE from 'three';
+import { GRAPHICS_PRESETS, useSettingsStore } from '@/store/useSettingsStore';
+import { WebGLBoundary } from '@/components/three/WebGLBoundary';
+
+interface SpaceCanvasProps {
+  children: React.ReactNode;
+  cameraPosition?: [number, number, number];
+  fov?: number;
+  className?: string;
+  enableBloom?: boolean;
+  bloomThreshold?: number;
+}
+
+export function SpaceCanvas({
+  children,
+  cameraPosition = [0, 22, 46],
+  fov = 45,
+  className = 'h-full w-full',
+  enableBloom = true,
+  bloomThreshold = 0.72,
+}: SpaceCanvasProps) {
+  const graphicsQuality = useSettingsStore((s) => s.graphicsQuality);
+  const bloomIntensity = useSettingsStore((s) => s.bloomIntensity);
+  const preset = GRAPHICS_PRESETS[graphicsQuality];
+  const useBloom = enableBloom && preset.enableBloom && bloomIntensity > 0.02;
+
+  return (
+    <WebGLBoundary>
+      <div className={className}>
+        <Canvas
+          camera={{ position: cameraPosition, fov, near: 0.1, far: 1200 }}
+          dpr={preset.dpr}
+          gl={{
+            antialias: preset.antialias,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: 1.08,
+            powerPreference: 'high-performance',
+          }}
+          style={{ background: '#02040a' }}
+        >
+          <color attach="background" args={['#02040a']} />
+          {children}
+          {useBloom && (
+            <EffectComposer multisampling={0}>
+              <Bloom
+                mipmapBlur={preset.bloomMipmapBlur}
+                luminanceThreshold={bloomThreshold}
+                intensity={bloomIntensity * 0.85}
+              />
+            </EffectComposer>
+          )}
+        </Canvas>
+      </div>
+    </WebGLBoundary>
+  );
+}
