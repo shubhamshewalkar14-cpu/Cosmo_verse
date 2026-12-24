@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 from app.config import get_settings
 from app.database import init_db
 from app.cache import rate_limiter
-from app.routers import health, catalog, external, assistant, user
+from app.routers import health, catalog, external, assistant, user, exoplanets
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
@@ -48,6 +48,7 @@ async def apply_rate_limit(request: Request, call_next):
 app.include_router(health.router)
 app.include_router(catalog.router)
 app.include_router(external.router)
+app.include_router(exoplanets.router)
 app.include_router(assistant.router)
 app.include_router(user.router)
 
