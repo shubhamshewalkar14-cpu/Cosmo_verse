@@ -26,3 +26,8 @@ backend/*.db
 Thumbs.db
 .vscode/
 .idea/
+.baseline/
+playwright-report/
+test-results/
+.env.*
+!.env.example

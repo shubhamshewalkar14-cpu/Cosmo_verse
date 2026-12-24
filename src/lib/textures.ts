@@ -93,8 +93,8 @@ function buildRingTexture(bodyId: string): THREE.CanvasTexture {
 
   for (let x = 0; x < w; x++) {
     const r = x / (w - 1); // 0 inner, 1 outer
-    let rgb: [number, number, number] = [212, 196, 160];
-    let alpha = 0;
+    let rgb: [number, number, number];
+    let alpha: number;
 
     if (bodyId === 'saturn') {
       const band1 = Math.sin(r * 95) * 0.5 + 0.5;
@@ -160,7 +160,7 @@ function buildEarthTextures(): PlanetTextureSet {
 
       const polarIce = lat > 0.83 + (detail - 0.5) * 0.1;
       let rgb: [number, number, number];
-      let bump = 80;
+      let bump: number;
 
       if (polarIce) {
         rgb = mixRgb([212, 224, 236], [244, 248, 252], detail);
@@ -236,8 +236,8 @@ function buildGenericPlanetTextures(bodyId: string): PlanetTextureSet {
     for (let x = 0; x < w; x++) {
       const u = x / w;
       const idx = (y * w + x) * 4;
-      let rgb: [number, number, number] = [160, 160, 160];
-      let bump = 128;
+      let rgb: [number, number, number];
+      let bump: number;
 
       if (bodyId === 'mercury' || bodyId === 'moon') {
         const n1 = fbm(u, v, 8, 4, 5, bodyId === 'mercury' ? 11 : 73);

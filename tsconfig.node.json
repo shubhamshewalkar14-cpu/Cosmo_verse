@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2022",
+    "allowJs": true,
+    "checkJs": true,
     "lib": ["ES2023"],
     "module": "ESNext",
     "skipLibCheck": true,
@@ -11,5 +13,5 @@
     "noEmit": true,
     "strict": true
   },
-  "include": ["vite.config.ts"]
+  "include": ["scripts/copy-cesium.mjs", "vite.config.ts", "tailwind.config.ts"]
 }
