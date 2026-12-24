@@ -129,6 +129,7 @@ function PlanetOrbitNode({
           radius={visualRadius}
           rotationSpeed={0.9}
           sunPosition={[0, 0, 0]}
+          lightingMode="realistic"
           onClick={handleClick}
           onDoubleClick={() => onFocus(body)}
         />
@@ -315,7 +316,7 @@ export function SolarSystemScene({
 
   return (
     <>
-      <ambientLight intensity={0.22} color="#b4ccff" />
+      <ambientLight intensity={0.32} color="#b8d0ff" />
       <Starfield radius={380} countMultiplier={1.25} />
 
       <SunMesh

@@ -3,7 +3,7 @@ import { useFrame } from '@react-three/fiber';
 import { OrbitControls, Line, Html } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { Starfield } from '@/components/three/Starfield';
-import { PlanetMesh } from '@/components/three/PlanetMesh';
+import { PlanetMesh, type LightingMode } from '@/components/three/PlanetMesh';
 import { getBodyById } from '@/data/planets';
 import type { SatellitePosition, SatelliteRecord } from '@/types/satellite';
 import { SCENE_EARTH_RADIUS, generateSatelliteTrack } from '@/lib/satellitePropagation';
@@ -25,6 +25,7 @@ interface SatelliteSceneProps {
   showGroundTrack: boolean;
   trackSelected: boolean;
   epochDate: Date;
+  lightingMode?: LightingMode;
   onSelect: (id: string) => void;
 }
 
@@ -36,6 +37,7 @@ export function SatelliteScene({
   showGroundTrack,
   trackSelected,
   epochDate,
+  lightingMode = 'daylight',
   onSelect,
 }: SatelliteSceneProps) {
   const earth = getBodyById('earth');
@@ -62,13 +64,19 @@ export function SatelliteScene({
 
   return (
     <>
-      <ambientLight intensity={0.28} color="#b8d4ff" />
-      <directionalLight position={[12, 6, 10]} intensity={2.4} color="#fff5e6" />
-      <directionalLight position={[-10, -4, -10]} intensity={0.4} color="#3b82f6" />
+      <ambientLight intensity={lightingMode === 'night' ? 0.22 : lightingMode === 'daylight' ? 0.72 : 0.18} color="#b8d4ff" />
+      <directionalLight position={[12, 6, 10]} intensity={lightingMode === 'night' ? 0.45 : 2.35} color="#fff6e8" />
+      <directionalLight position={[-10, -4, -10]} intensity={lightingMode === 'daylight' ? 0.55 : 0.28} color="#3b82f6" />
 
       <Starfield radius={180} countMultiplier={0.9} drift={false} />
 
-      <PlanetMesh body={earth} radius={SCENE_EARTH_RADIUS} rotationSpeed={0.08} />
+      <PlanetMesh
+        body={earth}
+        radius={SCENE_EARTH_RADIUS}
+        rotationSpeed={0.08}
+        sunPosition={[12, 6, 10]}
+        lightingMode={lightingMode}
+      />
 
       {showOrbits && selectedTrack.orbit.length > 1 && (
         <Line

@@ -6,14 +6,13 @@ export interface PlanetTexturePaths {
   nightMap?: string;
   cloudMap?: string;
   ringMap?: string;
-  normalMap?: string;
   roughnessFallback?: number;
 }
 
 /**
  * Local 2K CC BY 4.0 textures sourced from Solar System Scope (NASA elevation & imagery).
- * Pluto uses our high-detail procedural Tombaugh Regio map since Solar System Scope
- * doesn't distribute a 2K New Horizons equirectangular map under CC BY 4.0.
+ * Pluto uses our procedural Tombaugh Regio map since Solar System Scope does not distribute
+ * a 2K New Horizons equirectangular map under CC BY 4.0.
  */
 export const LOCAL_TEXTURE_MAP: Record<string, PlanetTexturePaths> = {
   sun: { map: '/textures/2k_sun.jpg' },
@@ -21,13 +20,13 @@ export const LOCAL_TEXTURE_MAP: Record<string, PlanetTexturePaths> = {
   venus: {
     map: '/textures/2k_venus_surface.jpg',
     cloudMap: '/textures/2k_venus_atmosphere.jpg',
-    roughnessFallback: 0.85,
+    roughnessFallback: 0.82,
   },
   earth: {
     map: '/textures/2k_earth_daymap.jpg',
     nightMap: '/textures/2k_earth_nightmap.jpg',
     cloudMap: '/textures/2k_earth_clouds.jpg',
-    roughnessFallback: 0.58,
+    roughnessFallback: 0.62,
   },
   mars: { map: '/textures/2k_mars.jpg', roughnessFallback: 0.9 },
   jupiter: { map: '/textures/2k_jupiter.jpg', roughnessFallback: 0.82 },
@@ -50,15 +49,20 @@ export function loadCachedTexture(url: string, isColor = true): THREE.Texture {
 
   const tex = loader.load(url, (loaded) => {
     loaded.anisotropy = 8;
-    if (isColor) loaded.colorSpace = THREE.SRGBColorSpace;
+    loaded.generateMipmaps = true;
+    loaded.minFilter = THREE.LinearMipmapLinearFilter;
+    loaded.magFilter = THREE.LinearFilter;
+    loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     loaded.needsUpdate = true;
   });
+
   tex.anisotropy = 8;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  if (isColor) {
-    tex.colorSpace = THREE.SRGBColorSpace;
-  }
+  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   texCache.set(url, tex);
   return tex;
 }
@@ -85,7 +89,8 @@ export function getResolvedBodyTextures(bodyId: string): {
   return {
     map: loadCachedTexture(entry.map, true),
     nightMap: entry.nightMap ? loadCachedTexture(entry.nightMap, true) : undefined,
-    cloudMap: entry.cloudMap ? loadCachedTexture(entry.cloudMap, true) : undefined,
+    // Cloud map luminance is treated as linear coverage mask (non-color data) inside CLOUD_FRAG
+    cloudMap: entry.cloudMap ? loadCachedTexture(entry.cloudMap, entry.map.includes('venus')) : undefined,
     ringMap: entry.ringMap ? loadCachedTexture(entry.ringMap, true) : getPlanetTextures(bodyId).ringMap,
     isPhotographic: true,
   };

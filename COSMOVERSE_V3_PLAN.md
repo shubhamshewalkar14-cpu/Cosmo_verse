@@ -21,7 +21,7 @@
 ### Execution Phases
 
 - [x] **Checkpoint**: Local `.git` repository initialized & pre-upgrade baseline committed
-- [ ] **Phase 1**: Fix dark Earth rendering, lighting modes (`Daylight`, `Night`, `Realistic`), cloud shader, atmosphere, city lights, verify all planets, typecheck, tests, build (**IN PROGRESS — STOP AFTER PHASE 1 FOR APPROVAL**)
+- [x] **Phase 1**: Fix dark Earth rendering, lighting modes (`Daylight`, `Night`, `Realistic`), cloud shader, atmosphere, city lights, verify all planets, typecheck, tests, build (**COMPLETED — awaiting user approval for Phase 2**)
 - [ ] **Phase 2**: Redesign Planet Explorer (60–70% viewport, floating toolbar, 7 tabs, interactive 3D planetary interior cutaway)
 - [ ] **Phase 3**: Centralized Camera Controller, Travel to Planet, Solar System overhaul & minimap
 - [ ] **Phase 4**: Further Galaxy & Black Hole polish

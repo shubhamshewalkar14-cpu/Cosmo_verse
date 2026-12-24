@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Crosshair, AlertTriangle, Globe2, Orbit } from 'lucide-react';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { SatelliteScene } from '@/components/three/SatelliteScene';
+import type { LightingMode } from '@/components/three/PlanetMesh';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/controls';
 import { DataBadge } from '@/components/shared/DataBadge';
@@ -31,6 +32,7 @@ export default function SatelliteTrackerPage() {
   const [showOrbits, setShowOrbits] = useState(true);
   const [showGroundTrack, setShowGroundTrack] = useState(true);
   const [trackSelected, setTrackSelected] = useState(false);
+  const [lightingMode, setLightingMode] = useState<LightingMode>('daylight');
   const [tickDate, setTickDate] = useState(() => new Date());
   const setContextLabel = useExplorerStore((s) => s.setContextLabel);
 
@@ -83,6 +85,7 @@ export default function SatelliteTrackerPage() {
           showGroundTrack={showGroundTrack}
           trackSelected={trackSelected}
           epochDate={tickDate}
+          lightingMode={lightingMode}
           onSelect={setSelectedId}
         />
       </SpaceCanvas>
@@ -196,6 +199,21 @@ export default function SatelliteTrackerPage() {
           <Button size="sm" variant={showGroundTrack ? 'secondary' : 'ghost'} className="h-8 text-[10px]" onClick={() => setShowGroundTrack((v) => !v)}>
             <Globe2 className="h-3 w-3" /> Ground
           </Button>
+        </div>
+
+        <div className="flex rounded border border-sky-400/20 overflow-hidden font-mono text-[10px]">
+          {(['daylight', 'night', 'realistic'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setLightingMode(m)}
+              className={`flex-1 py-1 capitalize ${
+                lightingMode === m ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              {m}
+            </button>
+          ))}
         </div>
 
         <div className="font-mono text-[9px] text-slate-500 border-t border-sky-400/10 pt-2">

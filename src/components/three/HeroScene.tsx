@@ -22,14 +22,20 @@ export function HeroScene() {
 
   return (
     <>
-      <ambientLight intensity={0.08} color="#9ec2ff" />
-      <directionalLight position={[14, 5, 8]} intensity={2.9} color="#fff6e6" />
-      <directionalLight position={[-12, -3, -8]} intensity={0.28} color="#3b82f6" />
+      <ambientLight intensity={0.14} color="#a8c9ff" />
+      <directionalLight position={[12, 4, 12]} intensity={2.6} color="#fff7eb" />
+      <directionalLight position={[-10, -3, -8]} intensity={0.32} color="#3b82f6" />
 
       <Starfield radius={180} countMultiplier={1.1} />
 
       <group position={[1.5, -0.1, 0]} scale={1.2}>
-        <PlanetMesh body={earth} radius={2.2} rotationSpeed={0.5} sunPosition={[14, 5, 8]} />
+        <PlanetMesh
+          body={earth}
+          radius={2.2}
+          rotationSpeed={0.45}
+          sunPosition={[12, 4, 12]}
+          lightingMode="realistic"
+        />
 
         {/* Subtle orbital ring */}
         <mesh rotation={[Math.PI / 2 - 0.14, 0, 0]}>

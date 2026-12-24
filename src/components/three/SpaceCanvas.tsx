@@ -36,7 +36,8 @@ export function SpaceCanvas({
           gl={{
             antialias: preset.antialias,
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.08,
+            toneMappingExposure: 1.0,
+            outputColorSpace: THREE.SRGBColorSpace,
             powerPreference: 'high-performance',
           }}
           style={{ background: '#02040a' }}

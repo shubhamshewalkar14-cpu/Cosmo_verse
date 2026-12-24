@@ -2,9 +2,9 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { OrbitControls } from '@react-three/drei';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Cell } from 'recharts';
-import { Bookmark, Scale, ArrowLeftRight, Sparkles } from 'lucide-react';
+import { Bookmark, Scale, ArrowLeftRight, Sparkles, Sun, Moon, Eclipse } from 'lucide-react';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
-import { PlanetMesh } from '@/components/three/PlanetMesh';
+import { PlanetMesh, type LightingMode } from '@/components/three/PlanetMesh';
 import { SunMesh } from '@/components/three/SunMesh';
 import { Starfield } from '@/components/three/Starfield';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -30,6 +30,7 @@ export default function PlanetExplorerPage() {
   const bodyParam = params.get('body') || 'earth';
   const [compareId, setCompareId] = useState('mars');
   const [earthWeight, setEarthWeight] = useState(70);
+  const [lightingMode, setLightingMode] = useState<LightingMode>('daylight');
 
   const unitSystem = useSettingsStore((s) => s.unitSystem);
   const setSelectedBodyId = useExplorerStore((s) => s.setSelectedBodyId);
@@ -107,15 +108,63 @@ export default function PlanetExplorerPage() {
         <Card className="lg:col-span-5 overflow-hidden">
           <div className="relative h-[360px] w-full bg-[#02040a]">
             <SpaceCanvas cameraPosition={[0, 1.3, 6.2]} fov={40} enableBloom={body.id === 'sun'}>
-              <ambientLight intensity={0.28} />
-              <directionalLight position={[10, 5, 8]} intensity={2.4} color="#fff5e6" />
-              <directionalLight position={[-8, -4, -6]} intensity={0.35} color="#3b82f6" />
+              <ambientLight
+                intensity={lightingMode === 'daylight' ? 0.85 : lightingMode === 'night' ? 0.16 : 0.18}
+                color={lightingMode === 'night' ? '#8ab4ff' : '#dce8ff'}
+              />
+              <directionalLight
+                position={[12, 5, 10]}
+                intensity={lightingMode === 'daylight' ? 2.15 : lightingMode === 'night' ? 0.42 : 2.65}
+                color="#fff6e8"
+              />
+              {lightingMode === 'daylight' && (
+                <directionalLight position={[-10, -4, 6]} intensity={0.95} color="#b8d4ff" />
+              )}
+              {lightingMode === 'realistic' && (
+                <directionalLight position={[-10, -4, -6]} intensity={0.22} color="#3b82f6" />
+              )}
               <Starfield radius={120} countMultiplier={0.5} drift={false} />
-              {body.id === 'sun' ? <SunMesh radius={2.0} /> : <PlanetMesh body={body} radius={body.hasRings ? 1.55 : 1.9} rotationSpeed={0.8} />}
+              {body.id === 'sun' ? (
+                <SunMesh radius={2.0} />
+              ) : (
+                <PlanetMesh
+                  body={body}
+                  radius={body.hasRings ? 1.55 : 1.9}
+                  rotationSpeed={0.65}
+                  sunPosition={[12, 5, 10]}
+                  lightingMode={lightingMode}
+                />
+              )}
               <OrbitControls enablePan={false} minDistance={3.4} maxDistance={11} />
             </SpaceCanvas>
+            {/* Phase 1 Illumination Mode Switcher */}
+            {body.id !== 'sun' && (
+              <div className="absolute top-2.5 left-2.5 z-10 flex rounded-md border border-sky-400/25 bg-[#050b18]/85 p-0.5 backdrop-blur-md font-mono text-[10px]">
+                {(
+                  [
+                    { id: 'daylight', label: 'Daylight', icon: Sun },
+                    { id: 'night', label: 'Night', icon: Moon },
+                    { id: 'realistic', label: 'Realistic', icon: Eclipse },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setLightingMode(id)}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-1 transition-colors ${
+                      lightingMode === id
+                        ? 'bg-sky-500 text-slate-950 font-semibold'
+                        : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3 w-3" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="pointer-events-none absolute bottom-2 left-3 font-mono text-[10px] text-slate-400">
-              Drag to rotate · Scroll to zoom
+              Drag to rotate · Scroll to zoom · Mode: {lightingMode}
             </div>
           </div>
         </Card>
