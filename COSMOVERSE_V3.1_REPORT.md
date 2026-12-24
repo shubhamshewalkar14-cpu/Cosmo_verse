@@ -52,7 +52,7 @@ The production build succeeds. Vite retains its expected warning that the deferr
 - Lint: `npm run lint` passed with zero warnings.
 - Production: `npm run build` passed; only the documented large Cesium chunk warning remains.
 - Dependency audit: `npm audit --omit=dev` found **0 vulnerabilities**.
-- Credential scan: Gitleaks 8.30.1 scanned all 17 commits reachable on this branch with no findings. `.env` is local/ignored and is not part of the branch.
+- Credential scan: Gitleaks 8.30.1 scanned all commits reachable on this branch with no findings. `.env` is local/ignored and is not part of the branch.
 
 ## Screenshots
 
