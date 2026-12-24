@@ -5,17 +5,24 @@ backend/__pycache__/
 backend/**/__pycache__/
 *.pyc
 
-# Builds
+# Builds & generated caches
 dist/
 .vite/
 public/cesium/
+coverage/
+*.tsbuildinfo
+*.log
+backend/app/data/exoplanets_cache.json
 
 # Local secrets & runtime DB
 .env
+.env.local
 backend/.env
 backend/*.db
 .pytest_cache/
 
-# OS
+# OS / Editor
 .DS_Store
 Thumbs.db
+.vscode/
+.idea/

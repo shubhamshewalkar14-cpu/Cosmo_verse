@@ -1,26 +1,34 @@
-# Asset & Data Attribution
+# Asset, Imagery, Dataset & Software Licenses
 
-## 3D Textures & Shaders
-- **Photographic 2K Planetary Maps (`public/textures/`)**: Sourced from **Solar System Scope** (`https://www.solarsystemscope.com/textures/`), distributed under **Creative Commons Attribution 4.0 (CC BY 4.0)** and derived from NASA elevation and planetary imagery:
+Original CosmoVerse source code and procedural GLSL shaders are licensed under the **MIT License** ([LICENSE](./LICENSE)).
+
+## 3D Planetary Textures (`public/textures/`)
+- **Source**: [Solar System Scope Textures](https://www.solarsystemscope.com/textures/) (derived from NASA elevation & planetary imagery)
+- **License**: **Creative Commons Attribution 4.0 International (CC BY 4.0)**
+- **Stored locally** for reliable offline exploration:
   - `2k_sun.jpg`, `2k_mercury.jpg`, `2k_venus_surface.jpg`, `2k_venus_atmosphere.jpg`
   - `2k_earth_daymap.jpg`, `2k_earth_nightmap.jpg`, `2k_earth_clouds.jpg`
   - `2k_mars.jpg`, `2k_jupiter.jpg`, `2k_saturn.jpg`, `2k_saturn_ring_alpha.png`
   - `2k_uranus.jpg`, `2k_neptune.jpg`, `2k_moon.jpg`, `2k_stars_milky_way.jpg`
-- **Procedural Fallback & Shaders**: Pluto’s surface texture (Tombaugh Regio approximation), corona glow sprites, Earth day/night city-lights terminator shader, Saturn ring shadow shader, solar plasma shader, smooth circular GLSL star-sprite shader, and black hole accretion disk / lensing approximation shader are original procedural code in `src/lib/textures.ts` and `src/components/three/*`.
-- All textures are stored locally under `public/textures/` for reliable offline exploration with zero runtime CDN failures.
+- **Procedural fallback**: Pluto (Tombaugh Regio approximation), Earth day/night terminator shader, sunlit cloud shader, Saturn ring shadow shader, solar plasma shader, smooth circular GLSL star-sprite shader, black hole accretion disk/lensing approximation, and deterministic exoplanet shaders are original code in `src/lib/textures.ts` and `src/components/three/*`.
 
-## Scientific Reference Data
-Physical constants, orbital parameters, planetary stats, moon counts, missions, and astronomical phenomena are curated from public scientific references:
+## Geospatial Datasets & Map Tiles (3D Earth Map)
+- **Country Boundaries (`public/data/countries.geojson`)**: [Natural Earth](https://www.naturalearthdata.com/) 110m Admin-0 Countries — **Public Domain (CC0)**.
+- **Satellite Imagery (optional online layer)**: **Esri World Imagery** (`ArcGisMapServerImageryProvider`) — free keyless reference layer subject to Esri Terms of Use; always attributed inside the Earth Map HUD.
+- **Street Map Tiles (optional online layer)**: **OpenStreetMap** (`© OpenStreetMap contributors`, ODbL) — subject to OSM tile usage policy.
+- **Geocoding (optional online button click)**: **OpenStreetMap Nominatim** — explicit user action only, never queried on every keystroke.
+- **Offline Globe Fallback**: Solar System Scope `2k_earth_daymap.jpg` (CC BY 4.0).
 
-- **NASA NSSDC Planetary Fact Sheets** (masses, diameters, gravities, temperatures, orbital/rotation periods, axial tilts, eccentricities)
-- **NASA / JPL Solar System Dynamics & CNEOS** (moon counts, NEO reference data, Apophis 2029 flyby)
-- **NASA History Office, JPL, ESA, STScI, JHU APL** (Apollo, Voyager, JWST, Hubble, Perseverance, Parker Solar Probe, Artemis)
-- **ISRO (Indian Space Research Organisation)** (Chandrayaan-1, Mangalyaan/MOM, Chandrayaan-3, Aditya-L1)
-- **Event Horizon Telescope (EHT) Collaboration / ESO** (Sagittarius A* and M87* mass/distance references)
-- **CelesTrak / NORAD** (reference Two-Line Element snapshot formats for offline SGP4 propagation; live TLEs fetched via backend when online)
-- **International Meteor Organization (IMO) & NASA GSFC Eclipse Reference** (annual meteor shower windows and historical eclipse references)
-- **ESA Gaia / Planck Collaborations & NASA Exoplanet Archive** (Milky Way, cosmology, and exoplanet reference figures)
+## Scientific Reference Datasets & Live APIs
+- **NASA Exoplanet Archive TAP API (`pscomppars`)** — Caltech/IPAC (Public Domain / NASA Open Data)
+- **NASA NSSDC Planetary Fact Sheets, APOD & NeoWs APIs** — Public Domain / NASA Open Data
+- **NASA / JPL Solar System Dynamics & CNEOS** (moon counts, NEO references, Apophis 2029)
+- **ISRO** (Chandrayaan-1, Mangalyaan/MOM, Chandrayaan-3, Aditya-L1 mission references)
+- **ESA, STScI, JHU APL, EHT Collaboration, IMO, USNO** (astrophysics, mission, meteor shower, and eclipse references)
+- **CelesTrak / NORAD** (GP/TLE orbital element format for SGP4 propagation via `satellite.js`)
 
-## Typography & Icons
-- Fonts: `Space Grotesk`, `Inter`, `JetBrains Mono` (Google Fonts) with system sans/monospace fallbacks.
-- Icons: `lucide-react` (ISC license).
+## Core Software Dependencies
+- **React**, **Vite**, **TypeScript**, **Tailwind CSS**, **Three.js**, **React Three Fiber**, **Drei**, **Framer Motion**, **Zustand**, **Recharts**, **Lucide Icons**, **FastAPI**, **SQLAlchemy**, **Pydantic** — MIT / BSD / ISC licenses.
+- **CesiumJS** — **Apache License 2.0** (runtime assets copied locally at install time via `scripts/copy-cesium.mjs`, not committed to Git).
+- **Satellite.js** — **MIT License**.
+- **Typography**: `Space Grotesk`, `Inter`, `JetBrains Mono` (Google Fonts, OFL).
