@@ -264,9 +264,11 @@ export function PlanetMesh({
   const segments = GRAPHICS_PRESETS[graphicsQuality].sphereSegments;
 
   const textures = useMemo(() => getResolvedBodyTextures(body.id), [body.id]);
-  const isEarthWithShader = body.id === 'earth' && Boolean(textures.nightMap);
-  const hasEarthClouds = body.id === 'earth' && Boolean(textures.cloudMap);
+  const isEarth = body.id === 'earth';
+  const isEarthWithShader = isEarth && Boolean(textures.nightMap);
+  const hasEarthClouds = isEarth && Boolean(textures.cloudMap);
   const hasVenusClouds = body.id === 'venus' && Boolean(textures.cloudMap);
+  const hasRings = Boolean(body.hasRings && (body.id === 'saturn' || body.id === 'uranus') && textures.ringMap);
 
   const earthMaterial = useMemo(() => {
     if (!isEarthWithShader || !textures.nightMap) return null;
@@ -335,7 +337,7 @@ export function PlanetMesh({
   }, [body.hasRings, body.ringInnerRatio, body.ringOuterRatio, radius]);
 
   const ringMaterial = useMemo(() => {
-    if (!body.hasRings || !textures.ringMap) return null;
+    if (!hasRings || !textures.ringMap) return null;
     return new THREE.ShaderMaterial({
       uniforms: {
         uRingMap: { value: textures.ringMap },
@@ -351,7 +353,7 @@ export function PlanetMesh({
       side: THREE.DoubleSide,
       depthWrite: false,
     });
-  }, [body.hasRings, body.id, textures.ringMap, radius]);
+  }, [hasRings, body.id, textures.ringMap, radius]);
 
   useEffect(() => {
     const modeIdx = MODE_INDEX[lightingMode];
@@ -424,29 +426,41 @@ export function PlanetMesh({
         }
       }}
     >
-      <mesh ref={surfaceRef} material={earthMaterial ?? undefined}>
-        <sphereGeometry args={[radius, segments, segments]} />
-        {!earthMaterial && (
+      {/*
+        CRITICAL FIX: Render Earth's custom ShaderMaterial and other planets' MeshStandardMaterial
+        as SEPARATE keyed <mesh> elements. Previously, toggling `material={earthMaterial ?? undefined}`
+        on the same <mesh> caused React Three Fiber to retain Earth's ShaderMaterial permanently
+        after switching to Mars, Jupiter, Saturn, or any other planet.
+      */}
+      {isEarthWithShader && earthMaterial ? (
+        <mesh key="surface-earth-shader" ref={surfaceRef} material={earthMaterial}>
+          <sphereGeometry args={[radius, segments, segments]} />
+        </mesh>
+      ) : (
+        <mesh key={`surface-std-${body.id}`} ref={surfaceRef}>
+          <sphereGeometry args={[radius, segments, segments]} />
           <meshStandardMaterial
+            key={`mat-std-${body.id}-${textures.isPhotographic ? 'photo' : 'proc'}`}
             map={textures.map}
             bumpMap={textures.bumpMap}
-            bumpScale={body.id === 'mercury' || body.id === 'mars' || body.id === 'moon' ? 0.045 : 0.015}
-            roughness={body.id === 'mercury' || body.id === 'mars' || body.id === 'moon' ? 0.91 : 0.82}
+            bumpScale={body.id === 'mercury' || body.id === 'mars' || body.id === 'moon' || body.id === 'pluto' ? 0.045 : 0.015}
+            roughness={textures.roughness}
             metalness={0.02}
           />
-        )}
-      </mesh>
+        </mesh>
+      )}
 
       {showClouds && hasEarthClouds && cloudMaterial && (
-        <mesh ref={cloudsRef} material={cloudMaterial}>
+        <mesh key="clouds-earth" ref={cloudsRef} material={cloudMaterial}>
           <sphereGeometry args={[radius * 1.016, Math.max(24, segments - 6), Math.max(24, segments - 6)]} />
         </mesh>
       )}
 
       {showClouds && hasVenusClouds && textures.cloudMap && (
-        <mesh ref={cloudsRef}>
+        <mesh key="clouds-venus" ref={cloudsRef}>
           <sphereGeometry args={[radius * 1.014, Math.max(24, segments - 6), Math.max(24, segments - 6)]} />
           <meshStandardMaterial
+            key="mat-clouds-venus"
             map={textures.cloudMap}
             transparent
             opacity={0.74}
@@ -457,12 +471,14 @@ export function PlanetMesh({
       )}
 
       {showAtmosphere && atmosphereMaterial && (
-        <mesh material={atmosphereMaterial}>
+        <mesh key={`atmos-${body.id}`} material={atmosphereMaterial}>
           <sphereGeometry args={[radius * 1.068, Math.max(24, segments - 6), Math.max(24, segments - 6)]} />
         </mesh>
       )}
 
-      {ringGeometry && ringMaterial && <mesh geometry={ringGeometry} material={ringMaterial} />}
+      {hasRings && ringGeometry && ringMaterial && (
+        <mesh key={`rings-${body.id}`} geometry={ringGeometry} material={ringMaterial} />
+      )}
     </group>
   );
 }

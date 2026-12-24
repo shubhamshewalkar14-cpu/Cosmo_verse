@@ -177,9 +177,10 @@ export default function PlanetExplorerPage() {
               )}
               <Starfield radius={120} countMultiplier={0.5} drift={false} />
               {body.id === 'sun' ? (
-                <SunMesh radius={2.0} />
+                <SunMesh key="body-sun" radius={2.0} />
               ) : (
                 <PlanetMesh
+                  key={`body-${body.id}`}
                   body={body}
                   radius={body.hasRings ? 1.55 : 1.9}
                   rotationSpeed={0.65}

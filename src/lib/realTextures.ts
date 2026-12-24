@@ -10,9 +10,10 @@ export interface PlanetTexturePaths {
 }
 
 /**
+ * Centralized celestial asset configuration indexed by unique planet ID.
  * Local 2K CC BY 4.0 textures sourced from Solar System Scope (NASA elevation & imagery).
- * Pluto uses our procedural Tombaugh Regio map since Solar System Scope does not distribute
- * a 2K New Horizons equirectangular map under CC BY 4.0.
+ * Earth-specific maps (nightMap, cloudMap) are strictly scoped to `earth`.
+ * Pluto uses its own procedural Tombaugh Regio fallback (never Earth's texture).
  */
 export const LOCAL_TEXTURE_MAP: Record<string, PlanetTexturePaths> = {
   sun: { map: '/textures/2k_sun.jpg' },
@@ -42,19 +43,37 @@ export const LOCAL_TEXTURE_MAP: Record<string, PlanetTexturePaths> = {
 
 const loader = new THREE.TextureLoader();
 const texCache = new Map<string, THREE.Texture>();
+const failedUrls = new Set<string>();
 
-export function loadCachedTexture(url: string, isColor = true): THREE.Texture {
+export function loadCachedTexture(
+  url: string,
+  isColor = true,
+  fallbackBodyId?: string
+): THREE.Texture {
+  if (failedUrls.has(url) && fallbackBodyId) {
+    return getPlanetTextures(fallbackBodyId).map;
+  }
+
   const existing = texCache.get(url);
   if (existing) return existing;
 
-  const tex = loader.load(url, (loaded) => {
-    loaded.anisotropy = 8;
-    loaded.generateMipmaps = true;
-    loaded.minFilter = THREE.LinearMipmapLinearFilter;
-    loaded.magFilter = THREE.LinearFilter;
-    loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    loaded.needsUpdate = true;
-  });
+  const tex = loader.load(
+    url,
+    (loaded) => {
+      loaded.anisotropy = 8;
+      loaded.generateMipmaps = true;
+      loaded.minFilter = THREE.LinearMipmapLinearFilter;
+      loaded.magFilter = THREE.LinearFilter;
+      loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      loaded.needsUpdate = true;
+    },
+    undefined,
+    () => {
+      // Mark failed so future lookups immediately use this planet's own procedural fallback (never Earth!)
+      failedUrls.add(url);
+      texCache.delete(url);
+    }
+  );
 
   tex.anisotropy = 8;
   tex.generateMipmaps = true;
@@ -67,36 +86,56 @@ export function loadCachedTexture(url: string, isColor = true): THREE.Texture {
   return tex;
 }
 
-export function getResolvedBodyTextures(bodyId: string): {
+export interface ResolvedBodyTextures {
+  bodyId: string;
   map: THREE.Texture;
   nightMap?: THREE.Texture;
   cloudMap?: THREE.Texture;
   ringMap?: THREE.Texture;
   bumpMap?: THREE.Texture;
   isPhotographic: boolean;
-} {
+  roughness: number;
+}
+
+export function getResolvedBodyTextures(bodyId: string): ResolvedBodyTextures {
   const entry = LOCAL_TEXTURE_MAP[bodyId];
-  if (!entry) {
+  if (!entry || failedUrls.has(entry.map)) {
     const proc = getPlanetTextures(bodyId);
     return {
+      bodyId,
       map: proc.map,
       bumpMap: proc.bumpMap,
-      cloudMap: proc.cloudMap,
-      ringMap: proc.ringMap,
+      cloudMap: bodyId === 'earth' ? proc.cloudMap : undefined,
+      ringMap: bodyId === 'saturn' || bodyId === 'uranus' ? proc.ringMap : undefined,
       isPhotographic: false,
+      roughness: bodyId === 'mercury' || bodyId === 'mars' || bodyId === 'moon' || bodyId === 'pluto' ? 0.91 : 0.82,
     };
   }
+
   return {
-    map: loadCachedTexture(entry.map, true),
-    nightMap: entry.nightMap ? loadCachedTexture(entry.nightMap, true) : undefined,
-    // Cloud map luminance is treated as linear coverage mask (non-color data) inside CLOUD_FRAG
-    cloudMap: entry.cloudMap ? loadCachedTexture(entry.cloudMap, entry.map.includes('venus')) : undefined,
-    ringMap: entry.ringMap ? loadCachedTexture(entry.ringMap, true) : getPlanetTextures(bodyId).ringMap,
+    bodyId,
+    map: loadCachedTexture(entry.map, true, bodyId),
+    // Night-side city lights are STRICTLY Earth-only
+    nightMap: bodyId === 'earth' && entry.nightMap ? loadCachedTexture(entry.nightMap, true, bodyId) : undefined,
+    // Cloud layer is strictly scoped to Earth & Venus
+    cloudMap:
+      (bodyId === 'earth' || bodyId === 'venus') && entry.cloudMap
+        ? loadCachedTexture(entry.cloudMap, bodyId === 'venus', bodyId)
+        : undefined,
+    // Ring map is strictly scoped to Saturn & Uranus
+    ringMap:
+      bodyId === 'saturn' || bodyId === 'uranus'
+        ? entry.ringMap
+          ? loadCachedTexture(entry.ringMap, true, bodyId)
+          : getPlanetTextures(bodyId).ringMap
+        : undefined,
     isPhotographic: true,
+    roughness: entry.roughnessFallback ?? 0.84,
   };
 }
 
 export function disposeRealTextureCache(): void {
   texCache.forEach((t) => t.dispose());
   texCache.clear();
+  failedUrls.clear();
 }
