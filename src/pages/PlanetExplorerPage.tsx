@@ -1,8 +1,11 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { Suspense, lazy, useMemo, useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { OrbitControls } from '@react-three/drei';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip as RechartsTooltip, Cell } from 'recharts';
-import { Bookmark, Scale, ArrowLeftRight, Sparkles, Sun, Moon, Eclipse } from 'lucide-react';
+import { Bookmark, Scale, ArrowLeftRight, Sparkles, Sun, Moon, Eclipse, Map as MapIcon, Globe } from 'lucide-react';
+import { LoadingScreen } from '@/components/layout/LoadingScreen';
+
+const EarthMapExplorer = lazy(() => import('@/components/earth/EarthMapExplorer'));
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { PlanetMesh, type LightingMode } from '@/components/three/PlanetMesh';
 import { SunMesh } from '@/components/three/SunMesh';
@@ -28,9 +31,19 @@ export default function PlanetExplorerPage() {
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const bodyParam = params.get('body') || 'earth';
+  const modeParam = params.get('mode') === 'map' ? 'map' : 'planet';
   const [compareId, setCompareId] = useState('mars');
   const [earthWeight, setEarthWeight] = useState(70);
   const [lightingMode, setLightingMode] = useState<LightingMode>('daylight');
+  const [earthViewMode, setEarthViewMode] = useState<'planet' | 'map'>(modeParam);
+
+  useEffect(() => {
+    if (bodyParam !== 'earth') {
+      setEarthViewMode('planet');
+    } else if (params.get('mode') === 'map') {
+      setEarthViewMode('map');
+    }
+  }, [bodyParam, params]);
 
   const unitSystem = useSettingsStore((s) => s.unitSystem);
   const setSelectedBodyId = useExplorerStore((s) => s.setSelectedBodyId);
@@ -86,23 +99,62 @@ export default function PlanetExplorerPage() {
       />
 
       {/* Body selector pills */}
-      <div className="flex flex-wrap gap-1.5">
-        {SOLAR_SYSTEM_DATA.map((b) => (
-          <button
-            key={b.id}
-            type="button"
-            onClick={() => setParams({ body: b.id })}
-            className={`rounded-md px-3 py-1.5 font-mono text-xs border transition-all ${
-              body.id === b.id
-                ? 'border-sky-400 bg-sky-500/20 text-white shadow-glow-sm'
-                : 'border-sky-400/15 bg-slate-900/50 text-slate-300 hover:border-sky-400/40'
-            }`}
-          >
-            {b.name}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-1.5">
+          {SOLAR_SYSTEM_DATA.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => setParams({ body: b.id })}
+              className={`rounded-md px-3 py-1.5 font-mono text-xs border transition-all ${
+                body.id === b.id
+                  ? 'border-sky-400 bg-sky-500/20 text-white shadow-glow-sm'
+                  : 'border-sky-400/15 bg-slate-900/50 text-slate-300 hover:border-sky-400/40'
+              }`}
+            >
+              {b.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Earth-only Planet View vs CesiumJS Earth Map toggle */}
+        {body.id === 'earth' && (
+          <div className="flex rounded-md border border-cyan-400/30 bg-[#050b18]/85 p-0.5 font-mono text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setEarthViewMode('planet');
+                setParams({ body: 'earth' });
+              }}
+              className={`inline-flex items-center gap-1.5 rounded px-3 py-1 transition-colors ${
+                earthViewMode === 'planet' ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <Globe className="h-3.5 w-3.5" /> Planet View
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEarthViewMode('map');
+                setParams({ body: 'earth', mode: 'map' });
+              }}
+              className={`inline-flex items-center gap-1.5 rounded px-3 py-1 transition-colors ${
+                earthViewMode === 'map' ? 'bg-cyan-400 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              <MapIcon className="h-3.5 w-3.5" /> Earth Map
+            </button>
+          </div>
+        )}
       </div>
 
+      {/* Lazy-loaded CesiumJS 3D Earth Map Mode (Three.js Planet View unmounted!) */}
+      {body.id === 'earth' && earthViewMode === 'map' ? (
+        <Suspense fallback={<LoadingScreen label="Loading CesiumJS 3D Earth Map..." />}>
+          <EarthMapExplorer />
+        </Suspense>
+      ) : (
+      <>
       {/* Main 3D Inspector + Telemetry */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Card className="lg:col-span-5 overflow-hidden">
@@ -393,6 +445,8 @@ export default function PlanetExplorerPage() {
           </div>
         </CardContent>
       </Card>
+      </>
+      )}
     </div>
   );
 }

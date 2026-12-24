@@ -1,0 +1,844 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import * as Cesium from 'cesium';
+import 'cesium/Build/Cesium/Widgets/widgets.css';
+import {
+  Search,
+  Globe,
+  RotateCcw,
+  Compass,
+  Navigation,
+  Grid,
+  Copy,
+  Check,
+  Maximize2,
+  Minimize2,
+  X,
+  Plus,
+  Minus,
+  MapPin,
+  Orbit,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { EARTH_PLACES, type GeoPlace } from '@/data/earthCities';
+import { bearingToCardinal, formatCoord, formatLocalTime, parseLatLonInput } from '@/lib/geoUtils';
+
+// Configure Cesium static asset path copied into public/cesium/
+if (typeof window !== 'undefined') {
+  (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = '/cesium/';
+}
+
+type ImagerySource = 'satellite' | 'osm' | 'offline';
+
+interface CountryFeature {
+  name: string;
+  iso: string;
+  continent: string;
+  subregion: string;
+  population?: string;
+  popYear?: string;
+  lat: number;
+  lon: number;
+}
+
+interface SelectedInfo {
+  title: string;
+  kind: string;
+  subtitle: string;
+  lat: number;
+  lon: number;
+  elevation?: string;
+  population?: string;
+  popRef?: string;
+  timezone?: string;
+  description?: string;
+  source: string;
+}
+
+const GLOBE_DEFAULT_HEIGHT = 17500000;
+
+export default function EarthMapExplorer() {
+  const navigate = useNavigate();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const viewerRef = useRef<Cesium.Viewer | null>(null);
+  const countriesDsRef = useRef<Cesium.GeoJsonDataSource | null>(null);
+  const gridEntitiesRef = useRef<Cesium.Entity[]>([]);
+  const placeEntitiesRef = useRef<Cesium.Entity[]>([]);
+  const searchPinRef = useRef<Cesium.Entity | null>(null);
+
+  const [ready, setReady] = useState(false);
+  const [imageryMode, setImageryMode] = useState<ImagerySource>('satellite');
+  const [showBoundaries, setShowBoundaries] = useState(true);
+  const [showGrid, setShowGrid] = useState(true);
+  const [showPlaces, setShowPlaces] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [onlineSearching, setOnlineSearching] = useState(false);
+  const [geoStatus, setGeoStatus] = useState<string | null>(null);
+  const [countries, setCountries] = useState<CountryFeature[]>([]);
+  const [selected, setSelected] = useState<SelectedInfo | null>({
+    title: 'Mumbai',
+    kind: 'City',
+    subtitle: 'Maharashtra, India',
+    lat: 19.076,
+    lon: 72.8777,
+    population: '~12.4M city (~20.7M metro)',
+    popRef: 'Census of India 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    description: 'Financial capital of India located along the Konkan coast on the Arabian Sea.',
+    source: 'CosmoVerse Verified Geography Catalog',
+  });
+  const [copied, setCopied] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [hud, setHud] = useState({
+    lat: 20.59,
+    lon: 78.96,
+    altitudeKm: Math.round(GLOBE_DEFAULT_HEIGHT / 1000),
+    headingDeg: 0,
+  });
+  const [localClockTick, setLocalClockTick] = useState(0);
+
+  // Update local time display once per second when a city with timezone is selected
+  useEffect(() => {
+    const id = window.setInterval(() => setLocalClockTick((t) => t + 1), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Build imagery provider based on selected mode (no paid keys required!)
+  const createImageryProvider = async (mode: ImagerySource): Promise<Cesium.ImageryProvider> => {
+    if (mode === 'offline') {
+      return Cesium.SingleTileImageryProvider.fromUrl('/textures/2k_earth_daymap.jpg', {
+        rectangle: Cesium.Rectangle.MAX_VALUE,
+      });
+    }
+    if (mode === 'osm') {
+      return new Cesium.OpenStreetMapImageryProvider({
+        url: 'https://tile.openstreetmap.org/',
+      });
+    }
+    try {
+      return await Cesium.ArcGisMapServerImageryProvider.fromUrl(
+        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
+        { enablePickFeatures: false }
+      );
+    } catch {
+      return Cesium.SingleTileImageryProvider.fromUrl('/textures/2k_earth_daymap.jpg', {
+        rectangle: Cesium.Rectangle.MAX_VALUE,
+      });
+    }
+  };
+
+  // Initialize CesiumJS Viewer once
+  useEffect(() => {
+    if (!containerRef.current) return;
+    let disposed = false;
+
+    const viewer = new Cesium.Viewer(containerRef.current, {
+      animation: false,
+      timeline: false,
+      baseLayerPicker: false,
+      geocoder: false,
+      homeButton: false,
+      infoBox: false,
+      navigationHelpButton: false,
+      sceneModePicker: false,
+      selectionIndicator: false,
+      fullscreenButton: false,
+      skyAtmosphere: new Cesium.SkyAtmosphere(),
+      baseLayer: false,
+      terrain: undefined, // Basic ellipsoid globe (zero paid Ion token required)
+      requestRenderMode: false,
+    });
+
+    // Dark cosmic background matching CosmoVerse identity
+    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#02040a');
+    viewer.scene.globe.baseColor = Cesium.Color.fromCssColorString('#081529');
+    viewer.scene.globe.enableLighting = false;
+    viewer.scene.screenSpaceCameraController.minimumZoomDistance = 1200;
+    viewer.scene.screenSpaceCameraController.maximumZoomDistance = 38000000;
+
+    // Initial view framed gracefully over India / Indian Ocean
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(76.5, 19.5, GLOBE_DEFAULT_HEIGHT),
+    });
+
+    viewerRef.current = viewer;
+
+    // Add initial imagery layer
+    createImageryProvider('satellite').then((provider) => {
+      if (disposed || viewer.isDestroyed()) return;
+      viewer.imageryLayers.addImageryProvider(provider);
+      setReady(true);
+    });
+
+    // Load local Natural Earth 110m Country Boundaries (CC0 Public Domain)
+    Cesium.GeoJsonDataSource.load('/data/countries.geojson', {
+      stroke: Cesium.Color.fromCssColorString('#38bdf8').withAlpha(0.58),
+      fill: Cesium.Color.fromCssColorString('#0ea5e9').withAlpha(0.03),
+      strokeWidth: 1.2,
+      clampToGround: false,
+    })
+      .then((ds) => {
+        if (disposed || viewer.isDestroyed()) return;
+        viewer.dataSources.add(ds);
+        countriesDsRef.current = ds;
+
+        const parsed: CountryFeature[] = [];
+        const seen = new Set<string>();
+        ds.entities.values.forEach((entity) => {
+          const props = entity.properties;
+          if (!props) return;
+          const name = String(props.NAME?.getValue() || props.ADMIN?.getValue() || '');
+          if (!name || seen.has(name)) return;
+          seen.add(name);
+          const iso = String(props.ISO_A3?.getValue() || props.ADM0_A3?.getValue() || '');
+          const continent = String(props.CONTINENT?.getValue() || 'Unknown');
+          const subregion = String(props.SUBREGION?.getValue() || 'Not Available');
+          const popVal = props.POP_EST?.getValue();
+          const popYear = props.POP_YEAR?.getValue();
+          const labelX = Number(props.LABEL_X?.getValue());
+          const labelY = Number(props.LABEL_Y?.getValue());
+          const lat = Number.isFinite(labelY) ? labelY : 0;
+          const lon = Number.isFinite(labelX) ? labelX : 0;
+          parsed.push({
+            name,
+            iso: iso === '-99' ? '' : iso,
+            continent,
+            subregion,
+            population: Number.isFinite(Number(popVal)) ? Number(popVal).toLocaleString() : undefined,
+            popYear: popYear ? String(popYear) : undefined,
+            lat,
+            lon,
+          });
+        });
+        parsed.sort((a, b) => a.name.localeCompare(b.name));
+        setCountries(parsed);
+      })
+      .catch(() => {
+        // Ignore if geojson unavailable
+      });
+
+    // Add Lat/Lon graticule grid (every 30 degrees)
+    const grids: Cesium.Entity[] = [];
+    for (let lat = -60; lat <= 60; lat += 30) {
+      const coords: number[] = [];
+      for (let lon = -180; lon <= 180; lon += 10) coords.push(lon, lat);
+      grids.push(
+        viewer.entities.add({
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArray(coords),
+            width: lat === 0 ? 1.4 : 0.7,
+            material: Cesium.Color.fromCssColorString(lat === 0 ? '#22d3ee' : '#38bdf8').withAlpha(lat === 0 ? 0.35 : 0.14),
+          },
+        })
+      );
+    }
+    for (let lon = -180; lon < 180; lon += 30) {
+      const coords: number[] = [];
+      for (let lat = -85; lat <= 85; lat += 10) coords.push(lon, lat);
+      grids.push(
+        viewer.entities.add({
+          polyline: {
+            positions: Cesium.Cartesian3.fromDegreesArray(coords),
+            width: lon === 0 ? 1.4 : 0.7,
+            material: Cesium.Color.fromCssColorString(lon === 0 ? '#22d3ee' : '#38bdf8').withAlpha(lon === 0 ? 0.32 : 0.14),
+          },
+        })
+      );
+    }
+    gridEntitiesRef.current = grids;
+
+    // Add hierarchical City, Mountain, Landmark & Ocean markers
+    const placeEnts: Cesium.Entity[] = EARTH_PLACES.map((place) => {
+      const isOcean = place.kind === 'ocean';
+      const isMountain = place.kind === 'mountain';
+      const isIndia = place.country === 'India';
+      const color = isOcean
+        ? '#7dd3fc'
+        : isMountain
+          ? '#fde68a'
+          : place.kind === 'landmark'
+            ? '#c084fc'
+            : isIndia
+              ? '#22d3ee'
+              : '#38bdf8';
+
+      const maxDist = place.tier === 1 ? 35000000 : place.tier === 2 ? 9500000 : 3500000;
+
+      const ent = viewer.entities.add({
+        id: `place-${place.id}`,
+        name: place.name,
+        position: Cesium.Cartesian3.fromDegrees(place.lon, place.lat, isMountain ? 4000 : 0),
+        point: isOcean
+          ? undefined
+          : {
+              pixelSize: place.tier === 1 ? 6 : 5,
+              color: Cesium.Color.fromCssColorString(color),
+              outlineColor: Cesium.Color.fromCssColorString('#020617'),
+              outlineWidth: 1.5,
+              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
+            },
+        label: {
+          text: isOcean ? place.name.toUpperCase() : place.name,
+          font: isOcean ? '600 10px "JetBrains Mono", monospace' : '500 11px "Inter", sans-serif',
+          fillColor: Cesium.Color.fromCssColorString(isOcean ? '#93c5fd' : '#f1f5f9').withAlpha(isOcean ? 0.65 : 0.94),
+          outlineColor: Cesium.Color.fromCssColorString('#020617'),
+          outlineWidth: 2.5,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+          pixelOffset: new Cesium.Cartesian2(0, isOcean ? 0 : -10),
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
+        },
+        properties: { placeId: place.id },
+      });
+      return ent;
+    });
+    placeEntitiesRef.current = placeEnts;
+
+    // Click handler for places & countries
+    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    handler.setInputAction((movement: { position: Cesium.Cartesian2 }) => {
+      const picked = viewer.scene.pick(movement.position);
+      if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
+        const entity = picked.id;
+        const placeId = entity.properties?.placeId?.getValue();
+        if (placeId) {
+          const found = EARTH_PLACES.find((p) => p.id === placeId);
+          if (found) {
+            setSelected({
+              title: found.name,
+              kind: found.kind.charAt(0).toUpperCase() + found.kind.slice(1),
+              subtitle: found.region ? `${found.region}, ${found.country}` : found.country,
+              lat: found.lat,
+              lon: found.lon,
+              elevation: found.elevationM != null ? `${Math.round(found.elevationM).toLocaleString()} m` : undefined,
+              population: found.population,
+              popRef: found.populationRef,
+              timezone: found.timezone,
+              description: found.description,
+              source: 'CosmoVerse Verified Geography Catalog',
+            });
+            return;
+          }
+        }
+        // Country entity click
+        const cName = entity.properties?.NAME?.getValue() || entity.properties?.ADMIN?.getValue();
+        if (cName) {
+          const popVal = entity.properties?.POP_EST?.getValue();
+          const popYr = entity.properties?.POP_YEAR?.getValue();
+          const continent = String(entity.properties?.CONTINENT?.getValue() || 'Unknown');
+          const subregion = String(entity.properties?.SUBREGION?.getValue() || 'Not Available');
+          const cartesian = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
+          let lat = 0;
+          let lon = 0;
+          if (cartesian) {
+            const carto = Cesium.Cartographic.fromCartesian(cartesian);
+            lat = Cesium.Math.toDegrees(carto.latitude);
+            lon = Cesium.Math.toDegrees(carto.longitude);
+          }
+          setSelected({
+            title: String(cName),
+            kind: 'Country',
+            subtitle: `${subregion} · ${continent}`,
+            lat,
+            lon,
+            population: Number.isFinite(Number(popVal)) ? `~${Number(popVal).toLocaleString()}` : 'Not Available',
+            popRef: popYr ? `Natural Earth (${popYr} est.)` : 'Natural Earth',
+            description: `Selected sovereign boundary from Natural Earth 110m Public Domain dataset.`,
+            source: 'Natural Earth 110m (CC0)',
+          });
+        }
+      }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    // Live cursor coordinates + camera altitude + compass heading
+    handler.setInputAction((movement: { endPosition: Cesium.Cartesian2 }) => {
+      if (viewer.isDestroyed()) return;
+      const cartesian = viewer.camera.pickEllipsoid(movement.endPosition, viewer.scene.globe.ellipsoid);
+      if (cartesian) {
+        const carto = Cesium.Cartographic.fromCartesian(cartesian);
+        setHud((prev) => ({
+          ...prev,
+          lat: Cesium.Math.toDegrees(carto.latitude),
+          lon: Cesium.Math.toDegrees(carto.longitude),
+        }));
+      }
+    }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
+
+    const onCameraChanged = () => {
+      if (viewer.isDestroyed()) return;
+      const altM = viewer.camera.positionCartographic.height;
+      const heading = Cesium.Math.toDegrees(viewer.camera.heading);
+      setHud((prev) => ({
+        ...prev,
+        altitudeKm: Math.max(0, Math.round(altM / 1000)),
+        headingDeg: heading,
+      }));
+    };
+    viewer.camera.changed.addEventListener(onCameraChanged);
+
+    return () => {
+      disposed = true;
+      handler.destroy();
+      viewer.camera.changed.removeEventListener(onCameraChanged);
+      if (!viewer.isDestroyed()) {
+        viewer.destroy();
+      }
+      viewerRef.current = null;
+    };
+  }, []);
+
+  // Switch imagery source dynamically
+  useEffect(() => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed() || !ready) return;
+    let active = true;
+    createImageryProvider(imageryMode).then((provider) => {
+      if (!active || viewer.isDestroyed()) return;
+      viewer.imageryLayers.removeAll(true);
+      viewer.imageryLayers.addImageryProvider(provider);
+    });
+    return () => {
+      active = false;
+    };
+  }, [imageryMode, ready]);
+
+  // Toggle boundaries / grid / places
+  useEffect(() => {
+    if (countriesDsRef.current) countriesDsRef.current.show = showBoundaries;
+  }, [showBoundaries]);
+
+  useEffect(() => {
+    gridEntitiesRef.current.forEach((e) => {
+      e.show = showGrid;
+    });
+  }, [showGrid]);
+
+  useEffect(() => {
+    placeEntitiesRef.current.forEach((e) => {
+      e.show = showPlaces;
+    });
+  }, [showPlaces]);
+
+  const flyTo = (lat: number, lon: number, heightM = 450000, pitchDeg = -55) => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed()) return;
+    viewer.camera.flyTo({
+      destination: Cesium.Cartesian3.fromDegrees(lon, lat, heightM),
+      orientation: {
+        heading: 0,
+        pitch: Cesium.Math.toRadians(pitchDeg),
+        roll: 0,
+      },
+      duration: 1.6,
+    });
+  };
+
+  const dropSearchPin = (lat: number, lon: number, label: string) => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed()) return;
+    if (searchPinRef.current) viewer.entities.remove(searchPinRef.current);
+    searchPinRef.current = viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(lon, lat),
+      point: {
+        pixelSize: 8,
+        color: Cesium.Color.fromCssColorString('#22d3ee'),
+        outlineColor: Cesium.Color.WHITE,
+        outlineWidth: 2,
+      },
+      label: {
+        text: label,
+        font: '600 11px "Inter", sans-serif',
+        fillColor: Cesium.Color.WHITE,
+        outlineColor: Cesium.Color.BLACK,
+        outlineWidth: 2.5,
+        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+        pixelOffset: new Cesium.Cartesian2(0, -12),
+      },
+    });
+  };
+
+  const selectPlace = (p: GeoPlace) => {
+    setSelected({
+      title: p.name,
+      kind: p.kind.charAt(0).toUpperCase() + p.kind.slice(1),
+      subtitle: p.region ? `${p.region}, ${p.country}` : p.country,
+      lat: p.lat,
+      lon: p.lon,
+      elevation: p.elevationM != null ? `${Math.round(p.elevationM).toLocaleString()} m` : undefined,
+      population: p.population,
+      popRef: p.populationRef,
+      timezone: p.timezone,
+      description: p.description,
+      source: 'CosmoVerse Verified Geography Catalog',
+    });
+    const height = p.kind === 'ocean' ? 6500000 : p.kind === 'mountain' ? 650000 : p.kind === 'landmark' ? 1200000 : 320000;
+    flyTo(p.lat, p.lon, height, p.kind === 'ocean' ? -88 : -50);
+    setSearchOpen(false);
+  };
+
+  const selectCountry = (c: CountryFeature) => {
+    setSelected({
+      title: c.name,
+      kind: 'Country',
+      subtitle: `${c.subregion} · ${c.continent}`,
+      lat: c.lat,
+      lon: c.lon,
+      population: c.population || 'Not Available',
+      popRef: c.popYear ? `Natural Earth (${c.popYear} est.)` : 'Natural Earth',
+      description: `Country boundary loaded from Natural Earth 110m Public Domain dataset.`,
+      source: 'Natural Earth 110m (CC0)',
+    });
+    flyTo(c.lat, c.lon, 3200000, -78);
+    setSearchOpen(false);
+  };
+
+  const handleOnlineGeocode = async () => {
+    const q = searchQuery.trim();
+    if (!q) return;
+    const directCoord = parseLatLonInput(q);
+    if (directCoord) {
+      dropSearchPin(directCoord.lat, directCoord.lon, formatCoord(directCoord.lat, directCoord.lon));
+      flyTo(directCoord.lat, directCoord.lon, 320000, -60);
+      setSelected({
+        title: 'Coordinates',
+        kind: 'Location',
+        subtitle: formatCoord(directCoord.lat, directCoord.lon),
+        lat: directCoord.lat,
+        lon: directCoord.lon,
+        source: 'Direct Coordinate Input',
+      });
+      setSearchOpen(false);
+      return;
+    }
+
+    setOnlineSearching(true);
+    setGeoStatus(null);
+    try {
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
+        { headers: { Accept: 'application/json' } }
+      );
+      if (!res.ok) throw new Error('Geocoder unavailable');
+      const rows = (await res.json()) as Array<{ display_name: string; lat: string; lon: string; type?: string }>;
+      if (!rows.length) {
+        setGeoStatus('No matching location found.');
+      } else {
+        const hit = rows[0];
+        const lat = Number(hit.lat);
+        const lon = Number(hit.lon);
+        dropSearchPin(lat, lon, hit.display_name.split(',')[0]);
+        flyTo(lat, lon, 260000, -52);
+        setSelected({
+          title: hit.display_name.split(',')[0],
+          kind: hit.type ? hit.type.replace(/_/g, ' ') : 'Geocoded Place',
+          subtitle: hit.display_name,
+          lat,
+          lon,
+          source: 'OpenStreetMap Nominatim Geocoder',
+        });
+        setSearchOpen(false);
+      }
+    } catch {
+      setGeoStatus('Online geocoding unreachable; try a city, country, or lat, lon.');
+    } finally {
+      setOnlineSearching(false);
+    }
+  };
+
+  const handleMyLocation = () => {
+    if (!navigator.geolocation) {
+      setGeoStatus('Geolocation not supported by this browser.');
+      return;
+    }
+    setGeoStatus('Requesting location permission...');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const { latitude, longitude } = pos.coords;
+        dropSearchPin(latitude, longitude, 'My Location');
+        flyTo(latitude, longitude, 160000, -55);
+        setSelected({
+          title: 'My Location',
+          kind: 'User Position',
+          subtitle: formatCoord(latitude, longitude),
+          lat: latitude,
+          lon: longitude,
+          source: 'Browser Geolocation API (explicit permission)',
+        });
+        setGeoStatus(null);
+      },
+      () => setGeoStatus('Location permission denied or unavailable.')
+    );
+  };
+
+  const handleCopyCoords = () => {
+    if (!selected) return;
+    void navigator.clipboard?.writeText(`${selected.lat.toFixed(5)}, ${selected.lon.toFixed(5)}`);
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+        setIsFullscreen(true);
+      } else {
+        await document.exitFullscreen();
+        setIsFullscreen(false);
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  const zoomBy = (factor: number) => {
+    const viewer = viewerRef.current;
+    if (!viewer || viewer.isDestroyed()) return;
+    const h = viewer.camera.positionCartographic.height;
+    if (factor < 1) viewer.camera.zoomIn(h * 0.38);
+    else viewer.camera.zoomOut(h * 0.55);
+  };
+
+  const localResults = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const places = EARTH_PLACES.filter((p) => !q || p.name.toLowerCase().includes(q) || p.country.toLowerCase().includes(q)).slice(0, 6);
+    const cntry = q
+      ? countries.filter((c) => c.name.toLowerCase().includes(q)).slice(0, 5)
+      : [];
+    return { places, countries: cntry, isCoord: Boolean(parseLatLonInput(searchQuery)) };
+  }, [searchQuery, countries]);
+
+  // Subtle dynamic scale bar approximation based on camera altitude
+  const scaleKm = Math.max(1, Math.round(hud.altitudeKm * 0.14));
+
+  return (
+    <div className="relative h-[calc(100vh-145px)] min-h-[540px] w-full overflow-hidden rounded-lg border border-sky-400/20 bg-[#02040a]">
+      {/* CesiumJS Globe Container */}
+      <div ref={containerRef} className="h-full w-full" />
+
+      {/* Top Left Floating Search Bar */}
+      <div className="absolute top-3 left-3 z-20 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleOnlineGeocode();
+          }}
+          className="glass-panel-strong flex items-center gap-2 rounded-lg px-2.5 py-1.5 border border-sky-400/25"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-sky-400" />
+          <input
+            value={searchQuery}
+            onFocus={() => setSearchOpen(true)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setSearchOpen(true);
+            }}
+            placeholder="Search city, country, or lat, lon..."
+            className="flex-1 bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+          />
+          {searchQuery && (
+            <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </form>
+
+        {searchOpen && (
+          <div className="glass-panel-strong max-h-64 overflow-y-auto rounded-lg border border-sky-400/25 p-1.5 text-xs space-y-0.5">
+            {localResults.isCoord && (
+              <button
+                type="button"
+                onClick={handleOnlineGeocode}
+                className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-left text-cyan-200 hover:bg-sky-500/15"
+              >
+                <MapPin className="h-3.5 w-3.5" /> Fly to coordinates: {searchQuery}
+              </button>
+            )}
+            {localResults.places.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => selectPlace(p)}
+                className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-slate-200 hover:bg-sky-500/15"
+              >
+                <span>{p.name}</span>
+                <span className="font-mono text-[9px] text-sky-300/75">{p.country}</span>
+              </button>
+            ))}
+            {localResults.countries.map((c) => (
+              <button
+                key={c.name}
+                type="button"
+                onClick={() => selectCountry(c)}
+                className="flex w-full items-center justify-between rounded px-2.5 py-1.5 text-left text-slate-200 hover:bg-sky-500/15"
+              >
+                <span>{c.name}</span>
+                <span className="font-mono text-[9px] text-indigo-300/75">Country</span>
+              </button>
+            ))}
+            {searchQuery.trim() && (
+              <button
+                type="button"
+                disabled={onlineSearching}
+                onClick={handleOnlineGeocode}
+                className="mt-1 flex w-full items-center justify-center rounded border border-sky-400/20 bg-sky-500/10 py-1.5 font-mono text-[10px] text-sky-200 hover:bg-sky-500/20"
+              >
+                {onlineSearching ? 'Searching Nominatim...' : 'Search globally (OpenStreetMap Nominatim)'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setSearchOpen(false)}
+              className="w-full py-1 text-center font-mono text-[9px] text-slate-500 hover:text-slate-300"
+            >
+              Close
+            </button>
+          </div>
+        )}
+
+        {geoStatus && (
+          <div className="glass-panel rounded px-2.5 py-1 text-[10px] text-amber-200 border border-amber-400/25">
+            {geoStatus}
+          </div>
+        )}
+      </div>
+
+      {/* Top Right Quick Controls (Imagery + Layers + Return to Solar System) */}
+      <div className="absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
+        <div className="glass-panel-strong flex rounded-md border border-sky-400/20 p-0.5 font-mono text-[10px]">
+          {(['satellite', 'osm', 'offline'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => setImageryMode(m)}
+              className={`rounded px-2 py-1 uppercase ${
+                imageryMode === m ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {m === 'satellite' ? 'Satellite' : m === 'osm' ? 'Street' : 'Offline'}
+            </button>
+          ))}
+        </div>
+        <Button size="sm" variant={showBoundaries ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowBoundaries((v) => !v)}>
+          Borders
+        </Button>
+        <Button size="sm" variant={showPlaces ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowPlaces((v) => !v)}>
+          Cities
+        </Button>
+        <Button size="sm" variant={showGrid ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowGrid((v) => !v)}>
+          <Grid className="h-3 w-3" /> Grid
+        </Button>
+        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => navigate('/solar-system')}>
+          <Orbit className="h-3 w-3" /> Solar System
+        </Button>
+        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={toggleFullscreen} title="Fullscreen">
+          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+        </Button>
+      </div>
+
+      {/* Selected Location Compact Floating Panel */}
+      {selected && (
+        <aside className="absolute right-3 bottom-14 z-20 w-[290px] max-w-[calc(100%-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-2.5 hidden sm:block">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <Badge variant="default" className="mb-1 text-[9px]">{selected.kind}</Badge>
+              <h3 className="font-display text-base font-semibold text-white">{selected.title}</h3>
+              <p className="text-[11px] text-sky-300/85 line-clamp-2">{selected.subtitle}</p>
+            </div>
+            <button type="button" onClick={() => setSelected(null)} aria-label="Close location panel" className="text-slate-400 hover:text-white">
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          {selected.description && <p className="text-[11px] leading-relaxed text-slate-300">{selected.description}</p>}
+
+          <div className="grid grid-cols-2 gap-1.5 font-mono text-[10px]">
+            <div className="col-span-2 rounded bg-slate-900/75 p-2 flex items-center justify-between">
+              <span className="text-slate-200">{formatCoord(selected.lat, selected.lon)}</span>
+              <button type="button" onClick={handleCopyCoords} title="Copy coordinates" className="text-sky-300 hover:text-white">
+                {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+              </button>
+            </div>
+            {selected.population && (
+              <div className="col-span-2 rounded bg-slate-900/75 p-2">
+                <div className="text-[9px] text-slate-500 uppercase">Population {selected.popRef ? `(${selected.popRef})` : ''}</div>
+                <div className="text-slate-100 mt-0.5">{selected.population}</div>
+              </div>
+            )}
+            {selected.elevation && (
+              <div className="rounded bg-slate-900/75 p-2">
+                <div className="text-[9px] text-slate-500 uppercase">Elevation</div>
+                <div className="text-amber-200 mt-0.5">{selected.elevation}</div>
+              </div>
+            )}
+            {selected.timezone && (
+              <div className={`rounded bg-slate-900/75 p-2 ${selected.elevation ? '' : 'col-span-2'}`}>
+                <div className="text-[9px] text-slate-500 uppercase">Local Time ({selected.timezone})</div>
+                <div className="text-cyan-300 mt-0.5" data-tick={localClockTick}>
+                  {formatLocalTime(selected.timezone)}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="flex gap-1.5">
+            <Button size="sm" className="h-7 flex-1 text-[10px]" onClick={() => flyTo(selected.lat, selected.lon, selected.kind === 'Country' ? 3200000 : 280000, -52)}>
+              Fly to Location
+            </Button>
+            <Button size="sm" variant="secondary" className="h-7 text-[10px]" onClick={() => flyTo(19.5, 76.5, GLOBE_DEFAULT_HEIGHT, -90)}>
+              Globe
+            </Button>
+          </div>
+          <div className="font-mono text-[9px] text-slate-500">Source: {selected.source}</div>
+        </aside>
+      )}
+
+      {/* Left Camera Controls Rail */}
+      <div className="absolute left-3 bottom-14 z-20 flex flex-col gap-1.5">
+        <div className="glass-panel-strong flex flex-col rounded-md border border-sky-400/20 overflow-hidden">
+          <button type="button" onClick={() => zoomBy(0.5)} title="Zoom in" className="p-2 text-slate-200 hover:bg-sky-500/15">
+            <Plus className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={() => zoomBy(2)} title="Zoom out" className="p-2 text-slate-200 hover:bg-sky-500/15 border-t border-sky-400/12">
+            <Minus className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={() => flyTo(19.5, 76.5, GLOBE_DEFAULT_HEIGHT, -90)} title="Reset Globe View" className="p-2 text-slate-200 hover:bg-sky-500/15 border-t border-sky-400/12">
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={() => flyTo(hud.lat, hud.lon, Math.max(80000, hud.altitudeKm * 1000), -90)} title="Top-Down View" className="p-2 text-slate-200 hover:bg-sky-500/15 border-t border-sky-400/12">
+            <Globe className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={() => flyTo(selected?.lat ?? 19.076, selected?.lon ?? 72.877, 420000, -35)} title="Perspective View" className="p-2 text-slate-200 hover:bg-sky-500/15 border-t border-sky-400/12">
+            <Compass className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" onClick={handleMyLocation} title="My Location (permission required)" className="p-2 text-cyan-300 hover:bg-cyan-500/15 border-t border-sky-400/12">
+            <Navigation className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Bottom Status Bar (Coordinates, Altitude, Compass, Scale & Attribution) */}
+      <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+        <div className="glass-panel-strong rounded px-2.5 py-1 text-slate-200 flex items-center gap-3">
+          <span>{formatCoord(hud.lat, hud.lon)}</span>
+          <span className="text-slate-600">|</span>
+          <span className="text-cyan-300">Alt: {hud.altitudeKm.toLocaleString()} km</span>
+          <span className="hidden sm:inline text-slate-600">|</span>
+          <span className="hidden sm:inline text-sky-200">{bearingToCardinal(hud.headingDeg)}</span>
+          <span className="hidden md:inline text-slate-600">|</span>
+          <span className="hidden md:inline text-slate-400">~{scaleKm.toLocaleString()} km bar</span>
+        </div>
+        <div className="glass-panel rounded px-2 py-1 text-[9px] text-slate-400">
+          {imageryMode === 'satellite'
+            ? 'Imagery: Esri World Imagery · Boundaries: Natural Earth (CC0)'
+            : imageryMode === 'osm'
+              ? 'Tiles: © OpenStreetMap contributors · Natural Earth (CC0)'
+              : 'Offline: Solar System Scope 2K Blue Marble (CC BY 4.0) · Natural Earth (CC0)'}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,168 @@
+export type GeoPlaceKind = 'city' | 'mountain' | 'ocean' | 'landmark';
+
+export interface GeoPlace {
+  id: string;
+  name: string;
+  kind: GeoPlaceKind;
+  country: string;
+  region?: string;
+  lat: number;
+  lon: number;
+  elevationM?: number;
+  population?: string;
+  populationRef?: string;
+  timezone?: string;
+  tier: 1 | 2 | 3; // 1 = visible globally, 2 = regional zoom, 3 = close zoom
+  description: string;
+}
+
+export const EARTH_PLACES: GeoPlace[] = [
+  // Major Indian Cities (explicitly requested)
+  {
+    id: 'mumbai',
+    name: 'Mumbai',
+    kind: 'city',
+    country: 'India',
+    region: 'Maharashtra',
+    lat: 19.076,
+    lon: 72.8777,
+    population: '~12.4M city (~20.7M metro)',
+    populationRef: 'Census of India 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 1,
+    description: 'Financial capital of India located along the Konkan coast on the Arabian Sea.',
+  },
+  {
+    id: 'pune',
+    name: 'Pune',
+    kind: 'city',
+    country: 'India',
+    region: 'Maharashtra',
+    lat: 18.5204,
+    lon: 73.8567,
+    elevationM: 560,
+    population: '~3.1M city (~7.2M metro)',
+    populationRef: 'Census of India 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 2,
+    description: 'Major cultural, educational, and technology hub on the Deccan Plateau east of the Western Ghats.',
+  },
+  {
+    id: 'solapur',
+    name: 'Solapur',
+    kind: 'city',
+    country: 'India',
+    region: 'Maharashtra',
+    lat: 17.6599,
+    lon: 75.9064,
+    elevationM: 458,
+    population: '~951K city',
+    populationRef: 'Census of India 2011',
+    timezone: 'Asia/Kolkata',
+    tier: 2,
+    description: 'Historic industrial and textile city in southeastern Maharashtra on the Deccan Plateau.',
+  },
+  {
+    id: 'delhi',
+    name: 'New Delhi',
+    kind: 'city',
+    country: 'India',
+    region: 'National Capital Territory',
+    lat: 28.6139,
+    lon: 77.209,
+    elevationM: 216,
+    population: '~32.9M metro',
+    populationRef: 'UN World Urbanization Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 1,
+    description: 'Capital of India situated along the Yamuna River on the Indo-Gangetic Plain.',
+  },
+  {
+    id: 'bengaluru',
+    name: 'Bengaluru',
+    kind: 'city',
+    country: 'India',
+    region: 'Karnataka',
+    lat: 12.9716,
+    lon: 77.5946,
+    elevationM: 920,
+    population: '~8.4M city (~13.6M metro)',
+    populationRef: 'Census 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 1,
+    description: 'India’s aerospace and technology capital and headquarters of ISRO.',
+  },
+  {
+    id: 'hyderabad',
+    name: 'Hyderabad',
+    kind: 'city',
+    country: 'India',
+    region: 'Telangana',
+    lat: 17.385,
+    lon: 78.4867,
+    elevationM: 542,
+    population: '~6.8M city (~10.5M metro)',
+    populationRef: 'Census 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 2,
+    description: 'Major metropolis on the Musi River known for heritage architecture and aerospace/software industries.',
+  },
+  {
+    id: 'chennai',
+    name: 'Chennai',
+    kind: 'city',
+    country: 'India',
+    region: 'Tamil Nadu',
+    lat: 13.0827,
+    lon: 80.2707,
+    elevationM: 6,
+    population: '~4.6M city (~11.5M metro)',
+    populationRef: 'Census 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 2,
+    description: 'Coastal metropolis on the Coromandel Coast facing the Bay of Bengal.',
+  },
+  {
+    id: 'kolkata',
+    name: 'Kolkata',
+    kind: 'city',
+    country: 'India',
+    region: 'West Bengal',
+    lat: 22.5726,
+    lon: 88.3639,
+    elevationM: 9,
+    population: '~4.5M city (~15.1M metro)',
+    populationRef: 'Census 2011 / UN Est.',
+    timezone: 'Asia/Kolkata',
+    tier: 2,
+    description: 'Historic cultural and port city along the Hooghly River in eastern India.',
+  },
+  // Global Major Cities
+  { id: 'london', name: 'London', kind: 'city', country: 'United Kingdom', lat: 51.5072, lon: -0.1276, population: '~9.6M metro', populationRef: 'UN Est.', timezone: 'Europe/London', tier: 1, description: 'Capital of the United Kingdom and home to the Royal Observatory Greenwich (0° Prime Meridian).' },
+  { id: 'new-york', name: 'New York', kind: 'city', country: 'United States', lat: 40.7128, lon: -74.006, population: '~19.5M metro', populationRef: 'US Census / UN Est.', timezone: 'America/New_York', tier: 1, description: 'Major global metropolis at the mouth of the Hudson River on the Atlantic coast.' },
+  { id: 'tokyo', name: 'Tokyo', kind: 'city', country: 'Japan', lat: 35.6762, lon: 139.6503, population: '~37.2M metro', populationRef: 'UN Est.', timezone: 'Asia/Tokyo', tier: 1, description: 'Capital of Japan and the world’s most populous metropolitan area.' },
+  { id: 'paris', name: 'Paris', kind: 'city', country: 'France', lat: 48.8566, lon: 2.3522, population: '~11.1M metro', populationRef: 'UN Est.', timezone: 'Europe/Paris', tier: 2, description: 'Capital of France along the Seine River.' },
+  { id: 'dubai', name: 'Dubai', kind: 'city', country: 'United Arab Emirates', lat: 25.2048, lon: 55.2708, population: '~3.6M', populationRef: 'Dubai Statistics Center', timezone: 'Asia/Dubai', tier: 2, description: 'Major coastal city and aviation hub on the Persian Gulf.' },
+  { id: 'singapore', name: 'Singapore', kind: 'city', country: 'Singapore', lat: 1.3521, lon: 103.8198, population: '~5.9M', populationRef: 'SingStat Est.', timezone: 'Asia/Singapore', tier: 2, description: 'Equatorial island city-state at the southern tip of the Malay Peninsula.' },
+  { id: 'sydney', name: 'Sydney', kind: 'city', country: 'Australia', lat: -33.8688, lon: 151.2093, population: '~5.3M', populationRef: 'ABS Est.', timezone: 'Australia/Sydney', tier: 1, description: 'Harbor city on Australia’s southeastern coast.' },
+  { id: 'cairo', name: 'Cairo', kind: 'city', country: 'Egypt', lat: 30.0444, lon: 31.2357, population: '~22.1M metro', populationRef: 'UN Est.', timezone: 'Africa/Cairo', tier: 1, description: 'Capital of Egypt situated near the Nile Delta.' },
+  { id: 'cape-town', name: 'Cape Town', kind: 'city', country: 'South Africa', lat: -33.9249, lon: 18.4241, population: '~4.8M metro', populationRef: 'UN Est.', timezone: 'Africa/Johannesburg', tier: 2, description: 'Coastal city beneath Table Mountain near the southern tip of Africa.' },
+  { id: 'rio', name: 'Rio de Janeiro', kind: 'city', country: 'Brazil', lat: -22.9068, lon: -43.1729, population: '~13.6M metro', populationRef: 'UN Est.', timezone: 'America/Sao_Paulo', tier: 1, description: 'Scenic coastal metropolis in southeastern Brazil.' },
+  { id: 'sriharikota', name: 'SDSC Sriharikota', kind: 'landmark', country: 'India', region: 'Andhra Pradesh', lat: 13.7199, lon: 80.2304, timezone: 'Asia/Kolkata', tier: 2, description: 'Satish Dhawan Space Centre—ISRO’s primary orbital launch complex (Chandrayaan-1/3, Mangalyaan, Aditya-L1).' },
+  { id: 'kennedy-sc', name: 'Kennedy Space Center', kind: 'landmark', country: 'United States', region: 'Florida', lat: 28.5729, lon: -80.649, timezone: 'America/New_York', tier: 2, description: 'NASA’s primary crewed launch site on Merritt Island, Florida.' },
+  // Mountains & Landmarks
+  { id: 'everest', name: 'Mount Everest', kind: 'mountain', country: 'Nepal / China', lat: 27.9881, lon: 86.925, elevationM: 8848.86, tier: 1, description: 'Earth’s highest mountain above sea level in the Mahalangur Himal sub-range of the Himalayas.' },
+  { id: 'himalayas', name: 'Himalayan Range', kind: 'mountain', country: 'South Asia', lat: 29.0, lon: 84.0, elevationM: 8849, tier: 1, description: 'Vast tectonic mountain range separating the Indian subcontinent from the Tibetan Plateau.' },
+  { id: 'western-ghats', name: 'Western Ghats', kind: 'mountain', country: 'India', lat: 14.5, lon: 75.0, elevationM: 2695, tier: 2, description: 'UNESCO biodiversity hotspot running parallel to India’s western coast.' },
+  { id: 'grand-canyon', name: 'Grand Canyon', kind: 'landmark', country: 'United States', region: 'Arizona', lat: 36.1069, lon: -112.1129, elevationM: 2134, timezone: 'America/Phoenix', tier: 2, description: 'Steep-sided canyon carved over millions of years by the Colorado River.' },
+  { id: 'sahara', name: 'Sahara Desert', kind: 'landmark', country: 'North Africa', lat: 23.4, lon: 13.1, tier: 1, description: 'World’s largest hot desert spanning roughly 9.2 million km² across North Africa.' },
+  { id: 'amazon', name: 'Amazon Rainforest', kind: 'landmark', country: 'South America', lat: -3.4653, lon: -62.2159, tier: 1, description: 'Earth’s largest tropical rainforest spanning the Amazon basin.' },
+  // Oceans
+  { id: 'pacific-ocean', name: 'Pacific Ocean', kind: 'ocean', country: 'International', lat: 0.0, lon: -155.0, tier: 1, description: 'Largest and deepest ocean basin covering ~30% of Earth’s surface.' },
+  { id: 'atlantic-ocean', name: 'Atlantic Ocean', kind: 'ocean', country: 'International', lat: 22.0, lon: -38.0, tier: 1, description: 'Second-largest ocean separating the Americas from Europe and Africa.' },
+  { id: 'indian-ocean', name: 'Indian Ocean', kind: 'ocean', country: 'International', lat: -15.0, lon: 76.0, tier: 1, description: 'Third-largest ocean bounded by Asia, Africa, and Australia.' },
+  { id: 'arabian-sea', name: 'Arabian Sea', kind: 'ocean', country: 'International', lat: 15.0, lon: 65.0, tier: 2, description: 'Northwestern region of the Indian Ocean bordering India, Pakistan, and the Arabian Peninsula.' },
+  { id: 'bay-of-bengal', name: 'Bay of Bengal', kind: 'ocean', country: 'International', lat: 14.5, lon: 88.0, tier: 2, description: 'Northeastern arm of the Indian Ocean east of peninsular India.' },
+  { id: 'arctic-ocean', name: 'Arctic Ocean', kind: 'ocean', country: 'International', lat: 84.0, lon: 0.0, tier: 1, description: 'Smallest and shallowest ocean encircling the North Pole.' },
+  { id: 'southern-ocean', name: 'Southern Ocean', kind: 'ocean', country: 'International', lat: -63.0, lon: 40.0, tier: 1, description: 'Circumpolar ocean surrounding Antarctica.' },
+];

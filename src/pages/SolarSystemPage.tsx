@@ -16,6 +16,7 @@ import {
   Navigation,
   PanelRightClose,
   PanelRightOpen,
+  Map as MapIcon,
 } from 'lucide-react';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { SolarSystemScene, type SolarCameraPreset } from '@/components/three/SolarSystemScene';
@@ -300,27 +301,39 @@ export default function SolarSystemPage() {
             </div>
           </div>
 
-          <div className="mt-3 flex gap-2">
-            <Button
-              size="sm"
-              variant={followBodyId === selectedBody.id ? 'default' : 'secondary'}
-              className="flex-1 text-[11px] h-8"
-              onClick={() => {
-                setFlightMode(false);
-                setFollowBodyId(followBodyId === selectedBody.id ? null : selectedBody.id);
-              }}
-            >
-              <Crosshair className="h-3 w-3" />
-              {followBodyId === selectedBody.id ? 'Following' : 'Follow'}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="flex-1 text-[11px] h-8"
-              onClick={() => navigate(`/planets?body=${selectedBody.id}`)}
-            >
-              Details <ExternalLink className="h-3 w-3" />
-            </Button>
+          <div className="mt-3 flex flex-col gap-2">
+            <div className="flex gap-2">
+              <Button
+                size="sm"
+                variant={followBodyId === selectedBody.id ? 'default' : 'secondary'}
+                className="flex-1 text-[11px] h-8"
+                onClick={() => {
+                  setFlightMode(false);
+                  setFollowBodyId(followBodyId === selectedBody.id ? null : selectedBody.id);
+                }}
+              >
+                <Crosshair className="h-3 w-3" />
+                {followBodyId === selectedBody.id ? 'Following' : 'Follow'}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1 text-[11px] h-8"
+                onClick={() => navigate(`/planets?body=${selectedBody.id}`)}
+              >
+                Details <ExternalLink className="h-3 w-3" />
+              </Button>
+            </div>
+            {selectedBody.id === 'earth' && (
+              <Button
+                size="sm"
+                variant="cyber"
+                className="w-full text-[11px] h-8"
+                onClick={() => navigate('/planets?body=earth&mode=map')}
+              >
+                <MapIcon className="h-3.5 w-3.5" /> Explore Earth Map
+              </Button>
+            )}
           </div>
           <div className="mt-2 font-mono text-[9px] text-slate-500">Source: {selectedBody.source}</div>
         </aside>
