@@ -19,6 +19,7 @@ import {
   MapPin,
   Orbit,
 } from 'lucide-react';
+import { credits, useMapImagery } from './useMapImagery';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { EARTH_PLACES, type GeoPlace } from '@/data/earthCities';
@@ -29,7 +30,8 @@ if (typeof window !== 'undefined') {
   (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = '/cesium/';
 }
 
-type ImagerySource = 'satellite' | 'osm' | 'offline';
+// Session-only camera memory: no coordinates sent to the URL or storage.
+let lastView: { destination: Cesium.Cartesian3; orientation: { direction: Cesium.Cartesian3; up: Cesium.Cartesian3 } } | undefined;
 
 interface CountryFeature {
   name: string;
@@ -67,8 +69,9 @@ export default function EarthMapExplorer() {
   const placeEntitiesRef = useRef<Cesium.Entity[]>([]);
   const searchPinRef = useRef<Cesium.Entity | null>(null);
 
-  const [ready, setReady] = useState(false);
-  const [imageryMode, setImageryMode] = useState<ImagerySource>('satellite');
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [boundaryError, setBoundaryError] = useState(false);
+  const [locationOpen, setLocationOpen] = useState(() => window.innerWidth >= 1024);
   const [showBoundaries, setShowBoundaries] = useState(true);
   const [showGrid, setShowGrid] = useState(true);
   const [showPlaces, setShowPlaces] = useState(true);
@@ -89,6 +92,10 @@ export default function EarthMapExplorer() {
     description: 'Financial capital of India located along the Konkan coast on the Arabian Sea.',
     source: 'CosmoVerse Verified Geography Catalog',
   });
+  const openLocation = (info: SelectedInfo) => {
+    setSelected(info);
+    setLocationOpen(true);
+  };
   const [copied, setCopied] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [hud, setHud] = useState({
@@ -101,33 +108,10 @@ export default function EarthMapExplorer() {
 
   // Update local time display once per second when a city with timezone is selected
   useEffect(() => {
+    if (!locationOpen || !selected?.timezone) return;
     const id = window.setInterval(() => setLocalClockTick((t) => t + 1), 1000);
     return () => window.clearInterval(id);
-  }, []);
-
-  // Build imagery provider based on selected mode (no paid keys required!)
-  const createImageryProvider = async (mode: ImagerySource): Promise<Cesium.ImageryProvider> => {
-    if (mode === 'offline') {
-      return Cesium.SingleTileImageryProvider.fromUrl('/textures/2k_earth_daymap.jpg', {
-        rectangle: Cesium.Rectangle.MAX_VALUE,
-      });
-    }
-    if (mode === 'osm') {
-      return new Cesium.OpenStreetMapImageryProvider({
-        url: 'https://tile.openstreetmap.org/',
-      });
-    }
-    try {
-      return await Cesium.ArcGisMapServerImageryProvider.fromUrl(
-        'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer',
-        { enablePickFeatures: false }
-      );
-    } catch {
-      return Cesium.SingleTileImageryProvider.fromUrl('/textures/2k_earth_daymap.jpg', {
-        rectangle: Cesium.Rectangle.MAX_VALUE,
-      });
-    }
-  };
+  }, [locationOpen, selected?.timezone]);
 
   // Initialize CesiumJS Viewer once
   useEffect(() => {
@@ -148,7 +132,9 @@ export default function EarthMapExplorer() {
       skyAtmosphere: new Cesium.SkyAtmosphere(),
       baseLayer: false,
       terrain: undefined, // Basic ellipsoid globe (zero paid Ion token required)
-      requestRenderMode: false,
+      requestRenderMode: true,
+      // Static, unlit globe. Camera flights, tile completions and data changes request frames.
+      maximumRenderTimeChange: Infinity,
     });
 
     // Dark cosmic background matching CosmoVerse identity
@@ -159,18 +145,11 @@ export default function EarthMapExplorer() {
     viewer.scene.screenSpaceCameraController.maximumZoomDistance = 38000000;
 
     // Initial view framed gracefully over India / Indian Ocean
-    viewer.camera.setView({
+    viewer.camera.setView(lastView ?? {
       destination: Cesium.Cartesian3.fromDegrees(76.5, 19.5, GLOBE_DEFAULT_HEIGHT),
     });
 
     viewerRef.current = viewer;
-
-    // Add initial imagery layer
-    createImageryProvider('satellite').then((provider) => {
-      if (disposed || viewer.isDestroyed()) return;
-      viewer.imageryLayers.addImageryProvider(provider);
-      setReady(true);
-    });
 
     // Load local Natural Earth 110m Country Boundaries (CC0 Public Domain)
     Cesium.GeoJsonDataSource.load('/data/countries.geojson', {
@@ -183,6 +162,7 @@ export default function EarthMapExplorer() {
         if (disposed || viewer.isDestroyed()) return;
         viewer.dataSources.add(ds);
         countriesDsRef.current = ds;
+        viewer.scene.requestRender();
 
         const parsed: CountryFeature[] = [];
         const seen = new Set<string>();
@@ -216,7 +196,7 @@ export default function EarthMapExplorer() {
         setCountries(parsed);
       })
       .catch(() => {
-        // Ignore if geojson unavailable
+        if (!disposed) setBoundaryError(true);
       });
 
     // Add Lat/Lon graticule grid (every 30 degrees)
@@ -299,6 +279,7 @@ export default function EarthMapExplorer() {
     // Click handler for places & countries
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     handler.setInputAction((movement: { position: Cesium.Cartesian2 }) => {
+      setSearchOpen(false);
       const picked = viewer.scene.pick(movement.position);
       if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
         const entity = picked.id;
@@ -306,7 +287,7 @@ export default function EarthMapExplorer() {
         if (placeId) {
           const found = EARTH_PLACES.find((p) => p.id === placeId);
           if (found) {
-            setSelected({
+            openLocation({
               title: found.name,
               kind: found.kind.charAt(0).toUpperCase() + found.kind.slice(1),
               subtitle: found.region ? `${found.region}, ${found.country}` : found.country,
@@ -337,7 +318,7 @@ export default function EarthMapExplorer() {
             lat = Cesium.Math.toDegrees(carto.latitude);
             lon = Cesium.Math.toDegrees(carto.longitude);
           }
-          setSelected({
+          openLocation({
             title: String(cName),
             kind: 'Country',
             subtitle: `${subregion} · ${continent}`,
@@ -376,10 +357,27 @@ export default function EarthMapExplorer() {
         headingDeg: heading,
       }));
     };
+    viewer.camera.percentageChanged = 0.01;
     viewer.camera.changed.addEventListener(onCameraChanged);
+    viewer.camera.moveEnd.addEventListener(onCameraChanged);
+    onCameraChanged();
+    const fullscreenChanged = () => {
+      setIsFullscreen(document.fullscreenElement === mapRef.current);
+      viewer.resize();
+      viewer.scene.requestRender();
+    };
+    document.addEventListener('fullscreenchange', fullscreenChanged);
 
     return () => {
       disposed = true;
+      lastView = {
+        destination: viewer.camera.positionWC.clone(),
+        orientation: { direction: viewer.camera.directionWC.clone(), up: viewer.camera.upWC.clone() },
+      };
+      document.removeEventListener('fullscreenchange', fullscreenChanged);
+      viewer.camera.moveEnd.removeEventListener(onCameraChanged);
+      countriesDsRef.current = null;
+      searchPinRef.current = null;
       handler.destroy();
       viewer.camera.changed.removeEventListener(onCameraChanged);
       if (!viewer.isDestroyed()) {
@@ -389,41 +387,32 @@ export default function EarthMapExplorer() {
     };
   }, []);
 
-  // Switch imagery source dynamically
-  useEffect(() => {
-    const viewer = viewerRef.current;
-    if (!viewer || viewer.isDestroyed() || !ready) return;
-    let active = true;
-    createImageryProvider(imageryMode).then((provider) => {
-      if (!active || viewer.isDestroyed()) return;
-      viewer.imageryLayers.removeAll(true);
-      viewer.imageryLayers.addImageryProvider(provider);
-    });
-    return () => {
-      active = false;
-    };
-  }, [imageryMode, ready]);
+  const imagery = useMapImagery(viewerRef);
 
   // Toggle boundaries / grid / places
   useEffect(() => {
     if (countriesDsRef.current) countriesDsRef.current.show = showBoundaries;
-  }, [showBoundaries]);
+    viewerRef.current?.scene.requestRender();
+  }, [showBoundaries, countries]);
 
   useEffect(() => {
     gridEntitiesRef.current.forEach((e) => {
       e.show = showGrid;
     });
+    viewerRef.current?.scene.requestRender();
   }, [showGrid]);
 
   useEffect(() => {
     placeEntitiesRef.current.forEach((e) => {
       e.show = showPlaces;
     });
+    viewerRef.current?.scene.requestRender();
   }, [showPlaces]);
 
   const flyTo = (lat: number, lon: number, heightM = 450000, pitchDeg = -55) => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.isDestroyed()) return;
+    viewer.scene.requestRender();
     viewer.camera.flyTo({
       destination: Cesium.Cartesian3.fromDegrees(lon, lat, heightM),
       orientation: {
@@ -461,7 +450,7 @@ export default function EarthMapExplorer() {
   };
 
   const selectPlace = (p: GeoPlace) => {
-    setSelected({
+    openLocation({
       title: p.name,
       kind: p.kind.charAt(0).toUpperCase() + p.kind.slice(1),
       subtitle: p.region ? `${p.region}, ${p.country}` : p.country,
@@ -480,7 +469,7 @@ export default function EarthMapExplorer() {
   };
 
   const selectCountry = (c: CountryFeature) => {
-    setSelected({
+    openLocation({
       title: c.name,
       kind: 'Country',
       subtitle: `${c.subregion} · ${c.continent}`,
@@ -502,7 +491,7 @@ export default function EarthMapExplorer() {
     if (directCoord) {
       dropSearchPin(directCoord.lat, directCoord.lon, formatCoord(directCoord.lat, directCoord.lon));
       flyTo(directCoord.lat, directCoord.lon, 320000, -60);
-      setSelected({
+      openLocation({
         title: 'Coordinates',
         kind: 'Location',
         subtitle: formatCoord(directCoord.lat, directCoord.lon),
@@ -531,7 +520,7 @@ export default function EarthMapExplorer() {
         const lon = Number(hit.lon);
         dropSearchPin(lat, lon, hit.display_name.split(',')[0]);
         flyTo(lat, lon, 260000, -52);
-        setSelected({
+        openLocation({
           title: hit.display_name.split(',')[0],
           kind: hit.type ? hit.type.replace(/_/g, ' ') : 'Geocoded Place',
           subtitle: hit.display_name,
@@ -559,7 +548,7 @@ export default function EarthMapExplorer() {
         const { latitude, longitude } = pos.coords;
         dropSearchPin(latitude, longitude, 'My Location');
         flyTo(latitude, longitude, 160000, -55);
-        setSelected({
+        openLocation({
           title: 'My Location',
           kind: 'User Position',
           subtitle: formatCoord(latitude, longitude),
@@ -582,15 +571,11 @@ export default function EarthMapExplorer() {
 
   const toggleFullscreen = async () => {
     try {
-      if (!document.fullscreenElement) {
-        await document.documentElement.requestFullscreen();
-        setIsFullscreen(true);
-      } else {
-        await document.exitFullscreen();
-        setIsFullscreen(false);
-      }
+      if (document.fullscreenElement === mapRef.current) await document.exitFullscreen();
+      else if (mapRef.current?.requestFullscreen) await mapRef.current.requestFullscreen();
+      else setIsFullscreen(v => !v);
     } catch {
-      // Ignore
+      setIsFullscreen(v => !v);
     }
   };
 
@@ -600,6 +585,7 @@ export default function EarthMapExplorer() {
     const h = viewer.camera.positionCartographic.height;
     if (factor < 1) viewer.camera.zoomIn(h * 0.38);
     else viewer.camera.zoomOut(h * 0.55);
+    viewer.scene.requestRender();
   };
 
   const localResults = useMemo(() => {
@@ -615,12 +601,13 @@ export default function EarthMapExplorer() {
   const scaleKm = Math.max(1, Math.round(hud.altitudeKm * 0.14));
 
   return (
-    <div className="relative h-[calc(100vh-145px)] min-h-[540px] w-full overflow-hidden rounded-lg border border-sky-400/20 bg-[#02040a]">
+    <div ref={mapRef} data-testid="earth-map"
+      className={`earth-map overflow-hidden border border-sky-400/20 bg-[#02040a] ${isFullscreen ? 'fixed inset-0 z-50 h-dvh w-screen' : 'relative h-[calc(100dvh-145px)] min-h-[540px] w-full rounded-lg'}`}>
       {/* CesiumJS Globe Container */}
       <div ref={containerRef} className="h-full w-full" />
 
       {/* Top Left Floating Search Bar */}
-      <div className="absolute top-3 left-3 z-20 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
+      <div className="absolute top-3 left-3 z-30 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -631,13 +618,15 @@ export default function EarthMapExplorer() {
           <Search className="h-3.5 w-3.5 shrink-0 text-sky-400" />
           <input
             value={searchQuery}
+            aria-label="Search map"
             onFocus={() => setSearchOpen(true)}
+            onKeyDown={(e) => { if (e.key === 'Escape') setSearchOpen(false); }}
             onChange={(e) => {
               setSearchQuery(e.target.value);
               setSearchOpen(true);
             }}
             placeholder="Search city, country, or lat, lon..."
-            className="flex-1 bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
           />
           {searchQuery && (
             <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
@@ -707,15 +696,16 @@ export default function EarthMapExplorer() {
       </div>
 
       {/* Top Right Quick Controls (Imagery + Layers + Return to Solar System) */}
-      <div className="absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
+      <div className="map-tools absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
         <div className="glass-panel-strong flex rounded-md border border-sky-400/20 p-0.5 font-mono text-[10px]">
           {(['satellite', 'osm', 'offline'] as const).map((m) => (
             <button
               key={m}
               type="button"
-              onClick={() => setImageryMode(m)}
+              aria-pressed={imagery.active === m}
+              onClick={() => imagery.select(m)}
               className={`rounded px-2 py-1 uppercase ${
-                imageryMode === m ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
+                imagery.active === m ? 'bg-sky-500 text-slate-950 font-semibold' : 'text-slate-300 hover:text-white'
               }`}
             >
               {m === 'satellite' ? 'Satellite' : m === 'osm' ? 'Street' : 'Offline'}
@@ -734,21 +724,27 @@ export default function EarthMapExplorer() {
         <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => navigate('/solar-system')}>
           <Orbit className="h-3 w-3" /> Solar System
         </Button>
-        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={toggleFullscreen} title="Fullscreen">
+        <Button size="sm" variant="ghost" className="h-7 px-2" onClick={toggleFullscreen} title={isFullscreen ? "Exit map fullscreen" : "Map fullscreen"}>
           {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
         </Button>
       </div>
 
       {/* Selected Location Compact Floating Panel */}
-      {selected && (
-        <aside className="absolute right-3 bottom-14 z-20 w-[290px] max-w-[calc(100%-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-2.5 hidden sm:block">
+      {selected && !locationOpen && (
+        <button className="absolute bottom-24 right-3 z-20 glass-panel-strong rounded-md px-3 py-2 text-xs text-sky-200"
+          onClick={() => setLocationOpen(true)} type="button" aria-label="Show location info">
+          <MapPin className="inline h-4 w-4" /> {selected.title}
+        </button>
+      )}
+      {selected && locationOpen && (
+        <aside className="map-location absolute right-3 bottom-14 z-20 w-[290px] max-w-[calc(100%-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-2.5 max-h-[60%] overflow-y-auto">
           <div className="flex items-start justify-between gap-2">
             <div>
               <Badge variant="default" className="mb-1 text-[9px]">{selected.kind}</Badge>
               <h3 className="font-display text-base font-semibold text-white">{selected.title}</h3>
               <p className="text-[11px] text-sky-300/85 line-clamp-2">{selected.subtitle}</p>
             </div>
-            <button type="button" onClick={() => setSelected(null)} aria-label="Close location panel" className="text-slate-400 hover:text-white">
+            <button type="button" onClick={() => setLocationOpen(false)} aria-label="Close location panel" className="text-slate-400 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -797,7 +793,7 @@ export default function EarthMapExplorer() {
       )}
 
       {/* Left Camera Controls Rail */}
-      <div className="absolute left-3 bottom-14 z-20 flex flex-col gap-1.5">
+      <div className="map-rail absolute left-3 bottom-14 z-20 flex flex-col gap-1.5">
         <div className="glass-panel-strong flex flex-col rounded-md border border-sky-400/20 overflow-hidden">
           <button type="button" onClick={() => zoomBy(0.5)} title="Zoom in" className="p-2 text-slate-200 hover:bg-sky-500/15">
             <Plus className="h-3.5 w-3.5" />
@@ -821,7 +817,7 @@ export default function EarthMapExplorer() {
       </div>
 
       {/* Bottom Status Bar (Coordinates, Altitude, Compass, Scale & Attribution) */}
-      <div className="pointer-events-none absolute inset-x-3 bottom-2.5 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
+      <div className="pointer-events-none absolute inset-x-3 bottom-7 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
         <div className="glass-panel-strong rounded px-2.5 py-1 text-slate-200 flex items-center gap-3">
           <span>{formatCoord(hud.lat, hud.lon)}</span>
           <span className="text-slate-600">|</span>
@@ -831,12 +827,11 @@ export default function EarthMapExplorer() {
           <span className="hidden md:inline text-slate-600">|</span>
           <span className="hidden md:inline text-slate-400">~{scaleKm.toLocaleString()} km bar</span>
         </div>
-        <div className="glass-panel rounded px-2 py-1 text-[9px] text-slate-400">
-          {imageryMode === 'satellite'
-            ? 'Imagery: Esri World Imagery · Boundaries: Natural Earth (CC0)'
-            : imageryMode === 'osm'
-              ? 'Tiles: © OpenStreetMap contributors · Natural Earth (CC0)'
-              : 'Offline: Solar System Scope 2K Blue Marble (CC BY 4.0) · Natural Earth (CC0)'}
+        <div role="status" data-testid="map-source" className="glass-panel rounded px-2 py-1 text-[10px] text-slate-200">
+          {imagery.active && credits[imagery.active]}
+          {imagery.pending && ' Loading imagery…'}
+          {imagery.failed ? 'Imagery unavailable — select a layer to retry' : imagery.fallback && ' · Online layer unavailable'}
+          {boundaryError ? ' · Borders unavailable' : showBoundaries && countries.length > 0 && ' · Natural Earth'}
         </div>
       </div>
     </div>
