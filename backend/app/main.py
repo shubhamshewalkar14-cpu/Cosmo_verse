@@ -10,6 +10,8 @@ from app.routers import health, catalog, external, assistant, user, exoplanets
 
 settings = get_settings()
 logging.basicConfig(level=getattr(logging, settings.log_level.upper(), logging.INFO))
+# HTTPX info records include full request URLs (including NASA query credentials).
+logging.getLogger("httpx").setLevel(logging.WARNING)
 logger = logging.getLogger("cosmoverse")
 
 

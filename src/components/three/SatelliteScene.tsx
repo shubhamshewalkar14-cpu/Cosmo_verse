@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { Vector3 } from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OrbitControls, Line, Html } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -41,6 +42,7 @@ export function SatelliteScene({
   onSelect,
 }: SatelliteSceneProps) {
   const earth = getBodyById('earth');
+  const trackingTarget = useMemo(() => new Vector3(), []);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const cameraSensitivity = useSettingsStore((s) => s.cameraSensitivity);
 
@@ -54,11 +56,11 @@ export function SatelliteScene({
     if (trackSelected && controlsRef.current) {
       const pos = positions.find((p) => p.id === selectedId);
       if (pos && !pos.error) {
-        controlsRef.current.target.lerp({ x: pos.x, y: pos.y, z: pos.z } as never, Math.min(1, delta * 3));
+        controlsRef.current.target.lerp(trackingTarget.set(pos.x, pos.y, pos.z), Math.min(1, delta * 3));
         controlsRef.current.update();
       }
     } else if (controlsRef.current) {
-      controlsRef.current.target.lerp({ x: 0, y: 0, z: 0 } as never, Math.min(1, delta * 2.5));
+      controlsRef.current.target.lerp(trackingTarget.set(0, 0, 0), Math.min(1, delta * 2.5));
     }
   });
 

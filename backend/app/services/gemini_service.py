@@ -35,6 +35,6 @@ async def generate_chat_reply(message: str, context: str, history: List[ChatHist
         if text:
             return text, "gemini"
     except Exception as exc:
-        logger.warning("Gemini API call failed, falling back offline: %s", exc)
+        logger.warning("Gemini API call failed, falling back offline: %s", type(exc).__name__)
 
     return offline_assistant_reply(message, context), "offline-knowledge"

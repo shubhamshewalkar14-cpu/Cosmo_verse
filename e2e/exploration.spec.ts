@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BUNDLED_SATELLITES } from '../src/data/satellites';
+const BUNDLED_SATELLITES = [{
+  id: 'iss', name: 'ISS (ZARYA)', noradId: '25544', category: 'station', operator: 'International',
+  tleLine1: '1 25544U 98067A   25015.51234567  .00016717  00000-0  30152-3 0  9995',
+  tleLine2: '2 25544  51.6416 142.3456 0006789 215.1234 144.9876 15.49812345491234',
+  epochIso: '2025-01-15T12:17:46.665888Z', description: 'ISS', provenance: 'OFFLINE', source: 'fixture',
+}];
 
 const mapPath = '/planets?body=earth&mode=map';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });

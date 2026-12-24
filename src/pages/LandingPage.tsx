@@ -121,7 +121,7 @@ export default function LandingPage() {
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-32 bg-gradient-to-t from-void to-transparent" />
 
         {/* Hero Copy */}
-        <div className="relative z-20 mx-auto flex h-full max-w-7xl flex-col justify-center px-4 md:px-8 pt-14">
+        <div className="pointer-events-none relative z-20 mx-auto flex h-full max-w-7xl flex-col justify-center px-4 md:px-8 pt-14">
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -140,7 +140,7 @@ export default function LandingPage() {
             <p className="mt-4 max-w-xl text-sm sm:text-base leading-relaxed text-slate-300/90">
               Navigate real planetary systems, bend light around supermassive black holes, propagate live satellite orbits via SGP4, and experiment with Newtonian N-body gravity in real time—all inside your browser.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="pointer-events-auto mt-7 flex flex-wrap items-center gap-3">
               <Button size="lg" variant="cyber" onClick={() => navigate('/dashboard')}>
                 <Rocket className="h-4 w-4" />
                 Launch Explorer
@@ -158,7 +158,7 @@ export default function LandingPage() {
               </span>
               <span className="flex items-center gap-1.5">
                 <Compass className="h-3.5 w-3.5 text-cyan-400" />
-                12 interactive modules
+                16 interactive modules
               </span>
               <span className="flex items-center gap-1.5">
                 <Atom className="h-3.5 w-3.5 text-indigo-400" />

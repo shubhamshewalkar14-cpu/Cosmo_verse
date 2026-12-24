@@ -197,12 +197,12 @@ class ExoplanetCatalogStore:
     def meta(self) -> Dict[str, Any]:
         methods = sorted({i["discoverymethod"] for i in self.items if i.get("discoverymethod")})
         classes = sorted({i["planet_class"] for i in self.items if i.get("planet_class")})
+        expired = datetime.now(timezone.utc).timestamp() - self._loaded_at > CACHE_TTL_SECONDS
         return {
             "total_confirmed": self.total_confirmed,
             "loaded_count": len(self.items),
             "last_synced": self.last_synced,
-            "provenance": "CACHED" if self.provenance == "LIVE" and
-            datetime.now(timezone.utc).timestamp() - self._loaded_at > CACHE_TTL_SECONDS else self.provenance,
+            "provenance": "CACHED" if self.provenance == "LIVE" and expired else self.provenance,
             "source": self.source,
             "methods": methods,
             "classes": classes,

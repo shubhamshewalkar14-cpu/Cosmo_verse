@@ -122,6 +122,7 @@ export default function GravitySandboxPage() {
   useEffect(() => {
     if (!playing) return;
     const interval = window.setInterval(() => {
+      if (document.hidden) return;
       const cfg: SimConfig = {
         G: preset.G,
         softening: preset.softening,

@@ -95,7 +95,7 @@ export default function PlanetExplorerPage() {
 
       {/* Body selector pills */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex max-w-full gap-1.5 overflow-x-auto sm:flex-wrap">
           {SOLAR_SYSTEM_DATA.map((b) => (
             <button
               key={b.id}
@@ -214,7 +214,7 @@ export default function PlanetExplorerPage() {
               </div>
             )}
             <div className="pointer-events-none absolute bottom-2 left-3 font-mono text-[10px] text-slate-400">
-              Drag to rotate · Scroll to zoom · Mode: {lightingMode}
+              Drag to rotate · Pinch or scroll to zoom · Mode: {lightingMode}
             </div>
           </div>
         </Card>

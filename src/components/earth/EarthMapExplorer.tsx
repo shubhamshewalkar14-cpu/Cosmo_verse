@@ -59,6 +59,8 @@ interface SelectedInfo {
 }
 
 const GLOBE_DEFAULT_HEIGHT = 17500000;
+let lastSearchAt = 0;
+let lastSelection: SelectedInfo | undefined;
 
 export default function EarthMapExplorer() {
   const navigate = useNavigate();
@@ -69,6 +71,7 @@ export default function EarthMapExplorer() {
   const placeEntitiesRef = useRef<Cesium.Entity[]>([]);
   const searchPinRef = useRef<Cesium.Entity | null>(null);
 
+  const geocode = useRef<AbortController | null>(null);
   const mapRef = useRef<HTMLDivElement>(null);
   const [boundaryError, setBoundaryError] = useState(false);
   const [locationOpen, setLocationOpen] = useState(() => window.innerWidth >= 1024);
@@ -80,7 +83,7 @@ export default function EarthMapExplorer() {
   const [onlineSearching, setOnlineSearching] = useState(false);
   const [geoStatus, setGeoStatus] = useState<string | null>(null);
   const [countries, setCountries] = useState<CountryFeature[]>([]);
-  const [selected, setSelected] = useState<SelectedInfo | null>({
+  const [selected, setSelected] = useState<SelectedInfo | null>(lastSelection ?? {
     title: 'Mumbai',
     kind: 'City',
     subtitle: 'Maharashtra, India',
@@ -93,6 +96,9 @@ export default function EarthMapExplorer() {
     source: 'CosmoVerse Verified Geography Catalog',
   });
   const openLocation = (info: SelectedInfo) => {
+    geocode.current?.abort();
+    lastSelection = info;
+    setGeoStatus(null);
     setSelected(info);
     setLocationOpen(true);
   };
@@ -117,6 +123,8 @@ export default function EarthMapExplorer() {
   useEffect(() => {
     if (!containerRef.current) return;
     let disposed = false;
+    let renderFrame = 0;
+    if (window.innerWidth < 1024) mapRef.current?.scrollIntoView({ block: 'nearest' });
 
     const viewer = new Cesium.Viewer(containerRef.current, {
       animation: false,
@@ -337,13 +345,16 @@ export default function EarthMapExplorer() {
     handler.setInputAction((movement: { endPosition: Cesium.Cartesian2 }) => {
       if (viewer.isDestroyed()) return;
       const cartesian = viewer.camera.pickEllipsoid(movement.endPosition, viewer.scene.globe.ellipsoid);
-      if (cartesian) {
+      if (cartesian && viewer.camera.positionCartographic.height < 5000000) {
         const carto = Cesium.Cartographic.fromCartesian(cartesian);
+        cancelAnimationFrame(renderFrame);
+        renderFrame = requestAnimationFrame(() => {
         setHud((prev) => ({
           ...prev,
           lat: Cesium.Math.toDegrees(carto.latitude),
           lon: Cesium.Math.toDegrees(carto.longitude),
         }));
+        });
       }
     }, Cesium.ScreenSpaceEventType.MOUSE_MOVE);
 
@@ -357,7 +368,7 @@ export default function EarthMapExplorer() {
         headingDeg: heading,
       }));
     };
-    viewer.camera.percentageChanged = 0.01;
+    viewer.camera.percentageChanged = 0.015;
     viewer.camera.changed.addEventListener(onCameraChanged);
     viewer.camera.moveEnd.addEventListener(onCameraChanged);
     onCameraChanged();
@@ -370,6 +381,7 @@ export default function EarthMapExplorer() {
 
     return () => {
       disposed = true;
+      geocode.current?.abort();
       lastView = {
         destination: viewer.camera.positionWC.clone(),
         orientation: { direction: viewer.camera.directionWC.clone(), up: viewer.camera.upWC.clone() },
@@ -379,6 +391,7 @@ export default function EarthMapExplorer() {
       countriesDsRef.current = null;
       searchPinRef.current = null;
       handler.destroy();
+      cancelAnimationFrame(renderFrame);
       viewer.camera.changed.removeEventListener(onCameraChanged);
       if (!viewer.isDestroyed()) {
         viewer.destroy();
@@ -503,21 +516,33 @@ export default function EarthMapExplorer() {
       return;
     }
 
+    if (onlineSearching || Date.now() - lastSearchAt < 1000) {
+      setGeoStatus('Please wait a second before another global search.');
+      return;
+    }
+    lastSearchAt = Date.now();
+    const controller = new AbortController();
+    geocode.current = controller;
+    const timeout = window.setTimeout(() => controller.abort('timeout'), 8000);
     setOnlineSearching(true);
     setGeoStatus(null);
     try {
       const res = await fetch(
         `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-        { headers: { Accept: 'application/json' } }
+        { headers: { Accept: 'application/json' }, signal: controller.signal }
       );
       if (!res.ok) throw new Error('Geocoder unavailable');
       const rows = (await res.json()) as Array<{ display_name: string; lat: string; lon: string; type?: string }>;
+      if (controller.signal.aborted) return;
       if (!rows.length) {
         setGeoStatus('No matching location found.');
       } else {
         const hit = rows[0];
         const lat = Number(hit.lat);
         const lon = Number(hit.lon);
+        if (!Number.isFinite(lat + lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+          throw new Error('Invalid coordinates');
+        }
         dropSearchPin(lat, lon, hit.display_name.split(',')[0]);
         flyTo(lat, lon, 260000, -52);
         openLocation({
@@ -526,13 +551,16 @@ export default function EarthMapExplorer() {
           subtitle: hit.display_name,
           lat,
           lon,
-          source: 'OpenStreetMap Nominatim Geocoder',
+          source: 'Nominatim · © OpenStreetMap contributors',
         });
         setSearchOpen(false);
       }
     } catch {
+      if (controller.signal.aborted && controller.signal.reason !== 'timeout') return;
       setGeoStatus('Online geocoding unreachable; try a city, country, or lat, lon.');
     } finally {
+      window.clearTimeout(timeout);
+      geocode.current = null;
       setOnlineSearching(false);
     }
   };
@@ -622,6 +650,8 @@ export default function EarthMapExplorer() {
             onFocus={() => setSearchOpen(true)}
             onKeyDown={(e) => { if (e.key === 'Escape') setSearchOpen(false); }}
             onChange={(e) => {
+              geocode.current?.abort();
+              setGeoStatus(null);
               setSearchQuery(e.target.value);
               setSearchOpen(true);
             }}
@@ -696,7 +726,7 @@ export default function EarthMapExplorer() {
       </div>
 
       {/* Top Right Quick Controls (Imagery + Layers + Return to Solar System) */}
-      <div className="map-tools absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
+      <div role="group" aria-label="Map layers and fullscreen" className="map-tools absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
         <div className="glass-panel-strong flex rounded-md border border-sky-400/20 p-0.5 font-mono text-[10px]">
           {(['satellite', 'osm', 'offline'] as const).map((m) => (
             <button
@@ -793,7 +823,7 @@ export default function EarthMapExplorer() {
       )}
 
       {/* Left Camera Controls Rail */}
-      <div className="map-rail absolute left-3 bottom-14 z-20 flex flex-col gap-1.5">
+      <div className="map-rail absolute left-3 z-20 flex flex-col gap-1.5">
         <div className="glass-panel-strong flex flex-col rounded-md border border-sky-400/20 overflow-hidden">
           <button type="button" onClick={() => zoomBy(0.5)} title="Zoom in" className="p-2 text-slate-200 hover:bg-sky-500/15">
             <Plus className="h-3.5 w-3.5" />
@@ -818,7 +848,7 @@ export default function EarthMapExplorer() {
 
       {/* Bottom Status Bar (Coordinates, Altitude, Compass, Scale & Attribution) */}
       <div className="pointer-events-none absolute inset-x-3 bottom-7 z-20 flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-        <div className="glass-panel-strong rounded px-2.5 py-1 text-slate-200 flex items-center gap-3">
+        <div className="glass-panel-strong rounded px-2.5 py-1 text-slate-200 flex flex-wrap items-center gap-2">
           <span>{formatCoord(hud.lat, hud.lon)}</span>
           <span className="text-slate-600">|</span>
           <span className="text-cyan-300">Alt: {hud.altitudeKm.toLocaleString()} km</span>
@@ -828,7 +858,9 @@ export default function EarthMapExplorer() {
           <span className="hidden md:inline text-slate-400">~{scaleKm.toLocaleString()} km bar</span>
         </div>
         <div role="status" data-testid="map-source" className="glass-panel rounded px-2 py-1 text-[10px] text-slate-200">
-          {imagery.active && credits[imagery.active]}
+          {imagery.active === 'osm'
+            ? <a className="pointer-events-auto underline" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">{credits.osm}</a>
+            : imagery.active && credits[imagery.active]}
           {imagery.pending && ' Loading imagery…'}
           {imagery.failed ? 'Imagery unavailable — select a layer to retry' : imagery.fallback && ' · Online layer unavailable'}
           {boundaryError ? ' · Borders unavailable' : showBoundaries && countries.length > 0 && ' · Natural Earth'}
