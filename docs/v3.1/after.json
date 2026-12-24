@@ -1,0 +1,91 @@
+{
+  "js": 6344175,
+  "compressedJs": 1767339,
+  "map": {
+    "file": "EarthMapExplorer-BK73eGEW.js",
+    "raw": 4306309,
+    "gzip": 1160191
+  },
+  "samples": [
+    {
+      "name": "landing",
+      "width": 1366,
+      "loadedMs": 312,
+      "firstDrawMs": 460,
+      "fcpMs": 336,
+      "heapMiB": 14,
+      "frames": 53,
+      "elapsedMs": 5110,
+      "fps": 10.37,
+      "frameMs": 94.5,
+      "requests": {
+        "fonts.googleapis.com": 1
+      }
+    },
+    {
+      "name": "map",
+      "width": 1366,
+      "loadedMs": 63,
+      "firstDrawMs": 259,
+      "fcpMs": 96,
+      "heapMiB": 102,
+      "frames": 0,
+      "elapsedMs": 5004,
+      "fps": 0,
+      "frameMs": null,
+      "requests": {
+        "fonts.googleapis.com": 1,
+        "localhost:8000": 1,
+        "services.arcgisonline.com": 1
+      }
+    },
+    {
+      "name": "satellites",
+      "width": 390,
+      "loadedMs": 53,
+      "firstDrawMs": 190,
+      "fcpMs": 76,
+      "heapMiB": 15,
+      "frames": 209,
+      "elapsedMs": 5039,
+      "fps": 41.47,
+      "frameMs": 24,
+      "requests": {
+        "fonts.googleapis.com": 1,
+        "localhost:8000": 2
+      }
+    },
+    {
+      "name": "solar",
+      "width": 360,
+      "loadedMs": 53,
+      "firstDrawMs": 199,
+      "fcpMs": 84,
+      "heapMiB": 23,
+      "frames": 93,
+      "elapsedMs": 5101,
+      "fps": 18.23,
+      "frameMs": 54.2,
+      "requests": {
+        "fonts.googleapis.com": 1,
+        "localhost:8000": 1
+      }
+    },
+    {
+      "name": "galaxy",
+      "width": 390,
+      "loadedMs": 53,
+      "firstDrawMs": 166,
+      "fcpMs": 80,
+      "heapMiB": 15,
+      "frames": 169,
+      "elapsedMs": 5016,
+      "fps": 33.69,
+      "frameMs": 29.5,
+      "requests": {
+        "fonts.googleapis.com": 1,
+        "localhost:8000": 1
+      }
+    }
+  ]
+}
