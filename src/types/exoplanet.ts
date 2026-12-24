@@ -44,7 +44,7 @@ export interface ExoplanetQueryResponse {
   page: number;
   limit: number;
   last_synced: string | null;
-  provenance: 'LIVE' | 'CACHED';
+  provenance: 'LIVE' | 'CACHED' | 'OFFLINE';
   source: string;
   methods: string[];
   classes: string[];

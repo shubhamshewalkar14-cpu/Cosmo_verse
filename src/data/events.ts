@@ -117,13 +117,13 @@ export const COSMIC_EVENTS: CosmicEvent[] = [
     isoDate: '2029-04-13',
     summary: 'A ~340-meter near-Earth asteroid projected by NASA/JPL to safely pass roughly 31,600 km from Earth’s surface—closer than geostationary satellites.',
     viewingNotes: 'Confirmed safe pass with zero impact risk in 2029; expected to become briefly visible to the naked eye from parts of the Eastern Hemisphere.',
-    provenance: 'CACHED',
+    provenance: 'ESTIMATE',
     source: 'NASA JPL Center for Near-Earth Object Studies (CNEOS)',
   },
 ];
 
 /**
- * Bundled reference NEO records for offline mode. Clearly marked HISTORICAL/CACHED.
+ * Bundled reference NEO records for offline mode. Clearly marked HISTORICAL/ESTIMATE.
  * Live daily NeoWs feed is loaded when the FastAPI backend connects to NASA APIs.
  */
 export const BUNDLED_NEO_RECORDS: NeoRecord[] = [
@@ -135,7 +135,7 @@ export const BUNDLED_NEO_RECORDS: NeoRecord[] = [
     missDistanceKm: 31600,
     closeApproachDate: '2029-04-13',
     isPotentiallyHazardous: false,
-    provenance: 'CACHED',
+    provenance: 'ESTIMATE',
     source: 'NASA JPL CNEOS Reference',
   },
   {

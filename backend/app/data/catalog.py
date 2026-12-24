@@ -32,7 +32,7 @@ EVENTS = [
     {"id": "quadrantids", "title": "Quadrantids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Jan 3–4", "provenance": "HISTORICAL"},
     {"id": "perseids", "title": "Perseids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Aug 12–13", "provenance": "HISTORICAL"},
     {"id": "geminids", "title": "Geminids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Dec 13–14", "provenance": "HISTORICAL"},
-    {"id": "apophis-2029", "title": "Asteroid 99942 Apophis Earth Flyby", "category": "neo", "dateLabel": "April 13, 2029 (JPL Tracked)", "provenance": "CACHED"},
+    {"id": "apophis-2029", "title": "Asteroid 99942 Apophis Earth Flyby", "category": "neo", "dateLabel": "April 13, 2029 (JPL Tracked)", "provenance": "ESTIMATE"},
 ]
 
 FALLBACK_SATELLITES = [
@@ -73,7 +73,7 @@ FALLBACK_NEO = [
         "missDistanceKm": 31600,
         "closeApproachDate": "2029-04-13",
         "isPotentiallyHazardous": False,
-        "provenance": "CACHED",
+        "provenance": "ESTIMATE",
         "source": "NASA JPL CNEOS Reference",
     }
 ]

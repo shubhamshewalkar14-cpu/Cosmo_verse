@@ -77,8 +77,8 @@ export default function ExoplanetsPage() {
     page: 1,
     limit: 18,
     last_synced: 'Loading...',
-    provenance: 'CACHED',
-    source: 'Connecting to NASA Exoplanet Archive...',
+    provenance: 'OFFLINE',
+    source: 'Bundled reference · checking archive…',
     methods: ['Radial Velocity', 'Transit'],
     classes: ['Gas Giant', 'Hot Jupiter', 'Rocky', 'Sub-Neptune', 'Super-Earth'],
     items: OFFLINE_EXOPLANETS,
@@ -149,9 +149,9 @@ export default function ExoplanetsPage() {
     <div className="mx-auto max-w-7xl space-y-4">
       <PageHeader
         title="Exoplanet Explorer"
-        subtitle="Live catalog integrated with the NASA Exoplanet Archive TAP API (pscomppars). Missing measurements are strictly displayed as Not Available."
+        subtitle="Catalog integrated with the NASA Exoplanet Archive TAP API (pscomppars). Missing measurements are strictly displayed as Not Available."
         provenance={data.provenance}
-        source={`${data.source} · Total Confirmed: ${data.total_confirmed.toLocaleString()} · Loaded: ${data.loaded_count.toLocaleString()} · Last Sync: ${
+        source={`${data.source} · ${data.provenance === 'OFFLINE' ? 'Reference subset' : 'Total Confirmed'}: ${data.total_confirmed.toLocaleString()} · Loaded: ${data.loaded_count.toLocaleString()} · Last Sync: ${
           data.last_synced && data.last_synced.includes('T')
             ? new Date(data.last_synced).toLocaleString()
             : data.last_synced || 'Unknown'

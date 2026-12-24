@@ -136,7 +136,7 @@ class ExoplanetCatalogStore:
         self.items = [_normalize_row(r) for r in VERIFIED_FALLBACK_ROWS]
         self.total_confirmed = len(self.items)
         self.last_synced = "Verified Offline Snapshot"
-        self.provenance = "CACHED"
+        self.provenance = "OFFLINE"
         self.source = "Verified Offline NASA Reference Subset"
 
     async def sync_from_nasa(self, force: bool = False) -> Dict[str, Any]:
@@ -201,7 +201,8 @@ class ExoplanetCatalogStore:
             "total_confirmed": self.total_confirmed,
             "loaded_count": len(self.items),
             "last_synced": self.last_synced,
-            "provenance": self.provenance,
+            "provenance": "CACHED" if self.provenance == "LIVE" and
+            datetime.now(timezone.utc).timestamp() - self._loaded_at > CACHE_TTL_SECONDS else self.provenance,
             "source": self.source,
             "methods": methods,
             "classes": classes,

@@ -35,6 +35,7 @@ export async function checkBackendHealth(): Promise<BackendHealth> {
       database_connected: boolean;
       timestamp: string;
     }>(`${API_BASE}/api/health`, {}, 2000);
+    if (data.status !== 'ok') return { status: 'offline' };
     return {
       status: 'ok',
       service: data.service,
@@ -59,16 +60,16 @@ export async function fetchApod(): Promise<ApodResponse> {
       date: 'Offline Reference',
       url: '',
       media_type: 'image',
-      provenance: 'CACHED',
+      provenance: 'OFFLINE',
       source: 'Offline Fallback (No external image fabricated)',
       fetched_at: new Date().toISOString(),
     };
   }
 }
 
-export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL'; source: string }> {
+export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL' | 'OFFLINE'; source: string }> {
   try {
-    const data = await fetchWithTimeout<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }>(
+    const data = await fetchWithTimeout<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'OFFLINE'; source: string }>(
       `${API_BASE}/api/nasa/neo`,
       {},
       4500
@@ -80,7 +81,7 @@ export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 
   } catch {
     return {
       items: BUNDLED_NEO_RECORDS,
-      provenance: 'HISTORICAL',
+      provenance: 'OFFLINE',
       source: 'Bundled NASA/JPL CNEOS Reference (Offline)',
     };
   }

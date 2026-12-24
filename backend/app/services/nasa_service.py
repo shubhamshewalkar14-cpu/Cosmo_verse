@@ -13,7 +13,7 @@ logger = logging.getLogger("cosmoverse.nasa")
 async def get_apod() -> dict:
     cached = api_cache.get("nasa:apod")
     if cached:
-        return {**cached, "provenance": "CACHED"}
+        return cached if not cached["url"] else {**cached, "provenance": "CACHED"}
 
     settings = get_settings()
     url = "https://api.nasa.gov/planetary/apod"
@@ -40,14 +40,14 @@ async def get_apod() -> dict:
             api_cache.set("nasa:apod", result, ttl=settings.api_cache_ttl_seconds)
             return result
     except Exception as exc:
-        logger.warning("NASA APOD unavailable: %s", exc)
+        logger.warning("NASA APOD unavailable: %s", type(exc).__name__)
         fallback = {
             "title": "NASA APOD Temporarily Unavailable",
             "explanation": "Could not reach api.nasa.gov (rate-limited or offline). Configure NASA_API_KEY in backend/.env for higher quotas.",
             "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             "url": "",
             "media_type": "image",
-            "provenance": "CACHED",
+            "provenance": "OFFLINE",
             "source": "Backend Offline Fallback (No fabricated image)",
             "fetched_at": fetched_at,
         }
@@ -59,7 +59,8 @@ async def get_apod() -> dict:
 async def get_neo_feed() -> dict:
     cached = api_cache.get("nasa:neo")
     if cached:
-        return {**cached, "provenance": "CACHED"}
+        return {**cached, "provenance": "CACHED",
+                "items": [{**item, "provenance": "CACHED"} for item in cached["items"]]}
 
     settings = get_settings()
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -94,13 +95,13 @@ async def get_neo_feed() -> dict:
                         "source": "NASA NeoWs API",
                     }
                 )
-            result = {"items": items, "provenance": "LIVE", "source": "NASA NeoWs Live Feed"}
+            result = {"items": items, "provenance": "LIVE", "source": "NASA NeoWs API"}
             api_cache.set("nasa:neo", result, ttl=settings.api_cache_ttl_seconds)
             return result
     except Exception as exc:
-        logger.warning("NASA NeoWs unavailable: %s", exc)
+        logger.warning("NASA NeoWs unavailable: %s", type(exc).__name__)
         return {
             "items": FALLBACK_NEO,
-            "provenance": "CACHED",
+            "provenance": "OFFLINE",
             "source": "Bundled JPL CNEOS Reference (Offline Fallback)",
         }

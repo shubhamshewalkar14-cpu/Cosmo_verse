@@ -34,7 +34,7 @@ import { useProgressStore } from '@/store/useProgressStore';
 export default function MissionControlPage() {
   const navigate = useNavigate();
   const [apod, setApod] = useState<ApodResponse | null>(null);
-  const [neo, setNeo] = useState<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL'; source: string }>({
+  const [neo, setNeo] = useState<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL' | 'OFFLINE'; source: string }>({
     items: [],
     provenance: 'HISTORICAL',
     source: 'Loading...',
@@ -223,7 +223,7 @@ export default function MissionControlPage() {
               <CardTitle>Near-Earth Objects (NEO)</CardTitle>
               <p className="mt-0.5 font-mono text-[10px] text-slate-500">{neo.source}</p>
             </div>
-            <DataBadge provenance={neo.provenance} />
+            {neo.items.length > 0 && <DataBadge provenance={neo.provenance} />}
           </CardHeader>
           <CardContent className="space-y-2">
             {neo.items.slice(0, 4).map((item) => (
