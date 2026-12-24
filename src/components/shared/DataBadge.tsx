@@ -4,6 +4,7 @@ import type { DataProvenance } from '@/types/astronomy';
 
 const PROVENANCE_CONFIG: Record<DataProvenance, { variant: 'live' | 'cached' | 'historical' | 'simulated' | 'estimate'; label: string }> = {
   LIVE: { variant: 'live', label: '● Live' },
+  OFFLINE: { variant: 'cached', label: 'Offline' },
   CACHED: { variant: 'cached', label: 'Cached' },
   HISTORICAL: { variant: 'historical', label: 'Historical' },
   SIMULATED: { variant: 'simulated', label: 'Simulated' },

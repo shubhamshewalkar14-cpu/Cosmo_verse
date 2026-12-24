@@ -234,6 +234,7 @@ export interface PlanetMeshProps {
   body: CelestialBody;
   radius: number;
   rotationSpeed?: number;
+  earthFixed?: boolean;
   /** World-space position of the Sun. If omitted or inside the planet, a safe front-right solar direction is used. */
   sunPosition?: [number, number, number];
   /** Illumination mode: 'daylight' (clear overview), 'night' (city lights), 'realistic' (Sun terminator). */
@@ -249,6 +250,7 @@ export function PlanetMesh({
   body,
   radius,
   rotationSpeed = 1,
+  earthFixed = false,
   sunPosition,
   lightingMode = 'realistic',
   showAtmosphere = true,
@@ -402,7 +404,7 @@ export function PlanetMesh({
       }
     }
 
-    if (reducedMotion || paused) return;
+    if (earthFixed || reducedMotion || paused) return;
     const dir = body.rotationPeriodHours < 0 ? -1 : 1;
     const spinBase = Math.min(0.65, 6 / Math.max(8, Math.abs(body.rotationPeriodHours)));
     if (surfaceRef.current) {
@@ -413,7 +415,7 @@ export function PlanetMesh({
     }
   });
 
-  const tiltRad = (body.axialTiltDeg * Math.PI) / 180;
+  const tiltRad = earthFixed ? 0 : (body.axialTiltDeg * Math.PI) / 180;
 
   return (
     <group

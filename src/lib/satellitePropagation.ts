@@ -1,5 +1,6 @@
 import * as satellite from 'satellite.js';
 import type { SatellitePosition, SatelliteRecord } from '@/types/satellite';
+import { tleEpochMs } from '@/lib/tle';
 
 export const SCENE_EARTH_RADIUS = 2.0;
 const EARTH_RADIUS_KM = 6371.0;
@@ -28,11 +29,12 @@ export function geodeticToScenePosition(latDeg: number, lonDeg: number, altKm: n
  * Falls back gracefully and marks stale orbital elements clearly.
  */
 export function propagateSatellite(record: SatelliteRecord, date: Date): SatellitePosition {
-  const epochMs = Date.parse(record.epochIso);
+  const epochMs = tleEpochMs(record.tleLine1);
   const ageHours = Number.isFinite(epochMs) ? Math.abs(date.getTime() - epochMs) / 3600000 : 999;
   const isStale = ageHours > 72; // Standard TLE validity degrades notably after ~3 days
 
   try {
+    if (!Number.isFinite(epochMs)) throw new Error('Invalid orbital epoch');
     const satrec = satellite.twoline2satrec(record.tleLine1, record.tleLine2);
     const posVel = satellite.propagate(satrec, date);
 
@@ -49,10 +51,12 @@ export function propagateSatellite(record: SatelliteRecord, date: Date): Satelli
     const gd = satellite.eciToGeodetic(posVel.position, gmst);
     const latitudeDeg = satellite.degreesLat(gd.latitude);
     const longitudeDeg = satellite.degreesLong(gd.longitude);
-    const altitudeKm = Math.max(120, gd.height);
+    const altitudeKm = gd.height;
     const velocityKms = Math.hypot(posVel.velocity.x, posVel.velocity.y, posVel.velocity.z);
+    if (![latitudeDeg, longitudeDeg, altitudeKm, velocityKms].every(Number.isFinite) ||
+        altitudeKm <= 0 || !(satrec.no > 0)) throw new Error('Invalid satellite state');
     // mean motion is in radians/min in satrec.no
-    const orbitalPeriodMin = satrec.no > 0 ? (2 * Math.PI) / satrec.no : 90;
+    const orbitalPeriodMin = (2 * Math.PI) / satrec.no;
     const scene = geodeticToScenePosition(latitudeDeg, longitudeDeg, altitudeKm);
 
     return {
@@ -111,7 +115,8 @@ export function generateSatelliteTrack(
       const gd = satellite.eciToGeodetic(pv.position, gmst);
       const lat = satellite.degreesLat(gd.latitude);
       const lon = satellite.degreesLong(gd.longitude);
-      const alt = Math.max(120, gd.height);
+      const alt = gd.height;
+      if (!Number.isFinite(lat + lon + alt) || alt <= 0) continue;
       const pOrbit = geodeticToScenePosition(lat, lon, alt);
       const pGround = geodeticToScenePosition(lat, lon, 15);
       // Scale ground point onto Earth surface slightly raised

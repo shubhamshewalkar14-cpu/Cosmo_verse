@@ -1,5 +1,6 @@
 import type { ApodResponse, BackendHealth, ChatMessage } from '@/types/api';
 import type { NeoRecord, SpaceNewsItem } from '@/types/astronomy';
+import { tleEpochMs } from '@/lib/tle';
 import type { SatelliteRecord } from '@/types/satellite';
 import { BUNDLED_NEO_RECORDS, BUNDLED_NEWS_ITEMS } from '@/data/events';
 import { BUNDLED_SATELLITES } from '@/data/satellites';
@@ -85,24 +86,24 @@ export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 
   }
 }
 
-export async function fetchSatellites(): Promise<{ items: SatelliteRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }> {
+interface SatelliteFeed {
+  items: SatelliteRecord[];
+  provenance: 'LIVE' | 'CACHED' | 'OFFLINE';
+  source: string;
+}
+
+export async function fetchSatellites(): Promise<SatelliteFeed> {
   try {
-    const data = await fetchWithTimeout<{ items: SatelliteRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }>(
-      `${API_BASE}/api/satellites`,
-      {},
-      4500
-    );
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      return data;
-    }
-    throw new Error('Empty satellite response');
+    const data = await fetchWithTimeout<SatelliteFeed>(`${API_BASE}/api/satellites`, {}, 4500);
+    if (!['LIVE', 'CACHED'].includes(data.provenance)) throw new Error('No remote data');
+    const items = data.items.filter(s => s.id && s.name && s.noradId &&
+      s.tleLine2.startsWith('2 ') && Number.isFinite(tleEpochMs(s.tleLine1)))
+      .map(s => ({ ...s, epochIso: new Date(tleEpochMs(s.tleLine1)).toISOString() }));
+    if (items.length) return { ...data, items };
   } catch {
-    return {
-      items: BUNDLED_SATELLITES,
-      provenance: 'CACHED',
-      source: 'Bundled CelesTrak Reference TLE Snapshot (Offline)',
-    };
+    // Prefer the full local catalog when the service has no usable elements.
   }
+  return { items: BUNDLED_SATELLITES, provenance: 'OFFLINE', source: 'Bundled demonstration elements' };
 }
 
 export async function fetchSpaceNews(): Promise<SpaceNewsItem[]> {

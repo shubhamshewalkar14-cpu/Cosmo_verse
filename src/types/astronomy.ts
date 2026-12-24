@@ -1,4 +1,4 @@
-export type DataProvenance = 'LIVE' | 'CACHED' | 'HISTORICAL' | 'SIMULATED' | 'ESTIMATE';
+export type DataProvenance = 'LIVE' | 'CACHED' | 'OFFLINE' | 'HISTORICAL' | 'SIMULATED' | 'ESTIMATE';
 
 export interface AtmosphereGas {
   name: string;
