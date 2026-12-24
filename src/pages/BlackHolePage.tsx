@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Info, Calculator, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { BlackHoleScene } from '@/components/three/BlackHoleScene';
 import { Slider } from '@/components/ui/controls';
@@ -43,7 +44,7 @@ export default function BlackHolePage() {
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[0, 4.4, 16.2]} fov={45} bloomThreshold={0.48}>
         <BlackHoleScene
           preset={preset}
@@ -54,6 +55,9 @@ export default function BlackHolePage() {
           inclinationDeg={inclinationDeg}
         />
       </SpaceCanvas>
+
+      <SimulationHud>
+      <HudPanel label="Presets">
 
       {/* Preset bar + Scientific honesty notice */}
       <div className="absolute top-3 left-3 z-20 flex flex-col gap-2 max-w-lg">
@@ -79,6 +83,8 @@ export default function BlackHolePage() {
         </div>
       </div>
 
+      </HudPanel>
+      <HudPanel label="Controls" onOpen={() => setPanelOpen(true)}>
       {!panelOpen ? (
         <button
           type="button"
@@ -224,6 +230,8 @@ export default function BlackHolePage() {
           </div>
         </aside>
       )}
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }

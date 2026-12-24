@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Crosshair, AlertTriangle, Globe2, Orbit } from 'lucide-react';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { SatelliteScene } from '@/components/three/SatelliteScene';
 import type { LightingMode } from '@/components/three/PlanetMesh';
@@ -72,7 +73,7 @@ export default function SatelliteTrackerPage() {
   }, [selectedSat.name, setContextLabel]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[0, 2.2, 7.6]} fov={42} enableBloom={false}>
         <SatelliteScene
           satellites={filtered}
@@ -87,8 +88,11 @@ export default function SatelliteTrackerPage() {
         />
       </SpaceCanvas>
 
+      <SimulationHud>
+      <HudPanel label="Satellites">
+
       {/* Left Sidebar: Search & List */}
-      <aside className="absolute top-3 left-3 bottom-3 z-20 w-[275px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg flex flex-col overflow-hidden text-xs hidden sm:flex">
+      <aside className="absolute top-3 left-3 bottom-3 z-20 w-[275px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg flex flex-col overflow-hidden text-xs">
         <div className="p-3 border-b border-sky-400/12 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-display font-semibold text-white">Tracked Objects</span>
@@ -99,7 +103,7 @@ export default function SatelliteTrackerPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or NORAD..."
+              aria-label="Search satellites" placeholder="Search name or NORAD..."
               className="pl-8 h-8 text-xs"
             />
           </div>
@@ -142,8 +146,10 @@ export default function SatelliteTrackerPage() {
         </div>
       </aside>
 
+      </HudPanel>
+      <HudPanel label="Telemetry">
       {/* Right telemetry card */}
-      <aside className="absolute right-3 bottom-3 z-20 w-[300px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-3">
+      <aside className="absolute right-3 bottom-3 max-h-[calc(100%-24px)] overflow-y-auto z-20 w-[300px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5">
@@ -196,7 +202,7 @@ export default function SatelliteTrackerPage() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant={trackSelected ? 'default' : 'secondary'} className="h-8 text-[10px] flex-1" onClick={() => setTrackSelected((v) => !v)}>
+          <Button size="sm" variant={trackSelected ? 'default' : 'secondary'} className="h-8 text-[10px] flex-1" aria-pressed={trackSelected} onClick={() => setTrackSelected((v) => !v)}>
             <Crosshair className="h-3 w-3" /> {trackSelected ? 'Tracking' : 'Track'}
           </Button>
           <Button size="sm" variant={showOrbits ? 'secondary' : 'ghost'} className="h-8 text-[10px]" onClick={() => setShowOrbits((v) => !v)}>
@@ -227,6 +233,8 @@ export default function SatelliteTrackerPage() {
           SGP4 via Satellite.js · {sourceLabel}
         </div>
       </aside>
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }

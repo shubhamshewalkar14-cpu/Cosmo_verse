@@ -47,7 +47,7 @@ export const NAV_ITEMS = [
 ] as const;
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const collapsed = useSettingsStore((s) => s.sidebarCollapsed);
+  const collapsed = useSettingsStore((s) => !onNavigate && s.sidebarCollapsed);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const unlockedCount = useProgressStore((s) => s.unlockedAchievements.length);
   const location = useLocation();

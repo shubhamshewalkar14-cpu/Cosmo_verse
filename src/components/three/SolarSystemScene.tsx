@@ -29,6 +29,7 @@ interface SolarSystemSceneProps {
   cameraPreset: SolarCameraPreset;
   presetSignal: number;
   flightMode: boolean;
+  touchKeys: React.RefObject<Set<string>>;
   onFlightTelemetry?: (speed: number, targetDist: number) => void;
   onSelect: (body: CelestialBody) => void;
   resetSignal: number;
@@ -93,7 +94,7 @@ function PlanetOrbitNode({
     const meanAnomaly = ((days / period) * Math.PI * 2 + phaseOffset) % (Math.PI * 2);
     const pos = computeKeplerOrbitPosition(orbitRadius, body.eccentricity, body.inclinationDeg, meanAnomaly);
     groupRef.current.position.set(pos.x, pos.y, pos.z);
-    positionsMap.current[body.id] = groupRef.current.position.clone();
+    positionsMap.current[body.id] = groupRef.current.position;
 
     body.majorMoons.forEach((moon, idx) => {
       const mRef = moonGroupRefs.current[idx];
@@ -202,6 +203,7 @@ export function SolarSystemScene({
   cameraPreset,
   presetSignal,
   flightMode,
+  touchKeys,
   onFlightTelemetry,
   onSelect,
   resetSignal,
@@ -214,12 +216,14 @@ export function SolarSystemScene({
   const lastResetRef = useRef(resetSignal);
   const lastPresetRef = useRef(presetSignal);
   const keysRef = useRef<Set<string>>(new Set());
+  const pressed = (key: string) => keysRef.current.has(key) || touchKeys.current?.has(key);
   const velocityRef = useRef(new THREE.Vector3());
   const flyFramesRef = useRef(0);
   const desiredCamRef = useRef(new THREE.Vector3(0, 28, 58));
   const tmpForward = useRef(new THREE.Vector3());
   const tmpRight = useRef(new THREE.Vector3());
   const tmpUp = useRef(new THREE.Vector3(0, 1, 0));
+  const followOffset = useRef(new THREE.Vector3());
   const tmpOrigin = useRef(new THREE.Vector3(0, 0, 0));
 
   const sun = SOLAR_SYSTEM_DATA[0];
@@ -232,13 +236,20 @@ export function SolarSystemScene({
       keysRef.current.add(e.key.toLowerCase());
     };
     const onUp = (e: KeyboardEvent) => keysRef.current.delete(e.key.toLowerCase());
+    const reset = () => {
+      keysRef.current.clear();
+      touchKeys.current?.clear();
+    };
+    window.addEventListener('blur', reset);
     window.addEventListener('keydown', onDown);
     window.addEventListener('keyup', onUp);
     return () => {
+      reset();
+      window.removeEventListener('blur', reset);
       window.removeEventListener('keydown', onDown);
       window.removeEventListener('keyup', onUp);
     };
-  }, []);
+  }, [touchKeys, flightMode]);
 
   useFrame((_, delta) => {
     const safeDelta = Math.min(delta, 0.05);
@@ -272,14 +283,14 @@ export function SolarSystemScene({
     if (flightMode) {
       camera.getWorldDirection(tmpForward.current);
       tmpRight.current.crossVectors(tmpForward.current, camera.up).normalize();
-      const accel = (keysRef.current.has('shift') ? 38 : 16) * safeDelta;
+      const accel = (pressed('shift') ? 38 : 16) * safeDelta;
 
-      if (keysRef.current.has('w')) velocityRef.current.addScaledVector(tmpForward.current, accel);
-      if (keysRef.current.has('s')) velocityRef.current.addScaledVector(tmpForward.current, -accel);
-      if (keysRef.current.has('d')) velocityRef.current.addScaledVector(tmpRight.current, accel);
-      if (keysRef.current.has('a')) velocityRef.current.addScaledVector(tmpRight.current, -accel);
-      if (keysRef.current.has('e')) velocityRef.current.addScaledVector(tmpUp.current, accel);
-      if (keysRef.current.has('q')) velocityRef.current.addScaledVector(tmpUp.current, -accel);
+      if (pressed('w')) velocityRef.current.addScaledVector(tmpForward.current, accel);
+      if (pressed('s')) velocityRef.current.addScaledVector(tmpForward.current, -accel);
+      if (pressed('d')) velocityRef.current.addScaledVector(tmpRight.current, accel);
+      if (pressed('a')) velocityRef.current.addScaledVector(tmpRight.current, -accel);
+      if (pressed('e')) velocityRef.current.addScaledVector(tmpUp.current, accel);
+      if (pressed('q')) velocityRef.current.addScaledVector(tmpUp.current, -accel);
 
       velocityRef.current.multiplyScalar(Math.pow(0.22, safeDelta));
       camera.position.addScaledVector(velocityRef.current, safeDelta * 4);
@@ -307,10 +318,9 @@ export function SolarSystemScene({
       const targetPos = positionsMap.current[followId];
       if (targetPos) {
         const lerpAlpha = reducedMotion ? 1 : Math.min(1, safeDelta * 5);
-        const prevTarget = controlsRef.current.target.clone();
+        const prevTarget = followOffset.current.copy(controlsRef.current.target);
         controlsRef.current.target.lerp(targetPos, lerpAlpha);
-        const moveDelta = controlsRef.current.target.clone().sub(prevTarget);
-        camera.position.add(moveDelta);
+        camera.position.add(prevTarget.sub(controlsRef.current.target).negate());
         controlsRef.current.update();
       }
     }

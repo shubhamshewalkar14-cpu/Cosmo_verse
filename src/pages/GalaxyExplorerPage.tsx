@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Info, Tag, Compass, Camera, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { GalaxyScene, type GalaxyCameraPreset } from '@/components/three/GalaxyScene';
 import { Button } from '@/components/ui/button';
@@ -35,7 +36,7 @@ export default function GalaxyExplorerPage() {
   };
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[14, 17, 29]} fov={44} bloomThreshold={0.62}>
         <GalaxyScene
           galaxy={galaxy}
@@ -47,6 +48,9 @@ export default function GalaxyExplorerPage() {
           presetSignal={presetSignal}
         />
       </SpaceCanvas>
+
+      <SimulationHud>
+      <HudPanel label="Galaxies">
 
       {/* Top left selector + disclaimer */}
       <div className="absolute top-3 left-3 z-20 flex flex-col gap-2 max-w-md">
@@ -76,6 +80,8 @@ export default function GalaxyExplorerPage() {
         </div>
       </div>
 
+      </HudPanel>
+      <HudPanel label="Galaxy info" onOpen={() => setInfoOpen(true)}>
       {/* Collapsible Info panel */}
       {!infoOpen ? (
         <button
@@ -87,7 +93,7 @@ export default function GalaxyExplorerPage() {
           <PanelRightOpen className="h-4 w-4" />
         </button>
       ) : (
-        <aside className="absolute right-3 top-3 z-20 w-[285px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs hidden sm:block">
+        <aside className="absolute right-3 top-3 z-20 w-[285px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs block">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="hud-label">{galaxy.catalogId}</span>
@@ -132,10 +138,12 @@ export default function GalaxyExplorerPage() {
         </aside>
       )}
 
+      </HudPanel>
+      <HudPanel label="Controls">
       {/* Bottom controls dock with camera presets */}
       <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 w-[calc(100%-24px)] max-w-4xl">
         <div className="glass-panel-strong rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-1 font-mono text-[10px]">
+          <div className="flex flex-wrap items-center gap-1 font-mono text-[10px]">
             <Camera className="h-3.5 w-3.5 text-sky-400 mr-1" />
             {(['cinematic', 'top', 'side', 'core'] as const).map((p) => (
               <button
@@ -171,6 +179,8 @@ export default function GalaxyExplorerPage() {
           </div>
         </div>
       </div>
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }

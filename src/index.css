@@ -89,3 +89,87 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Container queries also handle an expanded sidebar, split-screen and landscape. */
+.simulation-view { container: viewport / size; }
+.simulation-view > :first-child { isolation: isolate; }
+.simulation-hud, .simulation-sheet { display: contents; }
+.simulation-tabs { display: none; }
+.simulation-sheet > aside { max-height: calc(100% - 104px); overflow-y: auto; }
+.simulation-sheet > aside.top-3.bottom-3 { max-height: calc(100% - 24px); }
+.simulation-sheet > aside.bottom-20 { max-height: calc(100% - 188px); }
+.simulation-sheet > aside.top-3.right-3:not(.bottom-3, .bottom-16) { max-height: calc(100% - 100px); }
+.simulation-view canvas, .earth-map canvas { touch-action: none; }
+.earth-map { container: globe / inline-size; }
+.map-location { overflow-wrap: anywhere; }
+.map-rail { bottom: 5rem; }
+@container viewport (width < 960px) or (height < 620px) {
+  .simulation-hud {
+    position: absolute;
+    z-index: 30;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    max-width: 34rem;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+  .simulation-tabs { display: flex; }
+  .simulation-sheet { display: none; }
+  .simulation-sheet[data-open="true"] {
+    display: block;
+    max-height: min(58cqh, 480px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 10px;
+    background: #070d1bee;
+  }
+  .simulation-sheet > :is(aside, div, button) {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: none !important;
+  }
+  .simulation-sheet > aside { overflow: visible; }
+  .simulation-sheet > aside > .overflow-y-auto { flex: auto; }
+  .simulation-sheet button[aria-label^="Collapse"] { display: none; }
+  .simulation-hud :is(button, input:not([type=range])) { min-height: 44px; min-width: 44px; }
+  .simulation-hud input[type=range] { min-width: 0; }
+  .simulation-tabs button { font-size: 11px; }
+  .simulation-hud .glass-panel { flex-wrap: wrap; }
+}
+@container globe (width < 940px) {
+  .map-tools {
+    inset: 4.5rem 8px auto;
+    max-width: none;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    border-radius: 6px;
+    background: #050912e8;
+    padding: 3px;
+  }
+  .map-tools > * { flex-shrink: 0; }
+  .earth-map :is(button, input):not(.cesium-widget button) { min-height: 42px; min-width: 40px; }
+  .earth-map input[aria-label] { font-size: 16px; }
+  .map-rail { bottom: 6.5rem; max-height: calc(100% - 245px); overflow-y: auto; }
+  .map-rail > div { flex-shrink: 0; }
+  .map-location { bottom: 6rem; max-height: calc(100% - 240px); z-index: 25; }
+  .map-location > div:first-child { position: sticky; top: -14px; background: #070d1b; }
+  .map-rail button { display: grid; place-items: center; }
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  header button, nav a, main:not(.simulation-main) button:not([role=switch], .cesium-widget button) {
+    min-height: 42px;
+  }
+  header button { min-width: 42px; flex-shrink: 0; }
+  main input[type=range] {
+    height: 40px;
+    background: linear-gradient(#334155, #334155) center / 100% 5px no-repeat;
+    touch-action: pan-y;
+  }
+  main input[type=range]::-webkit-slider-thumb { height: 22px; width: 22px; }
+  main input:not([type=range]), main textarea { font-size: 16px; }
+  main { overflow-wrap: anywhere; }
+}

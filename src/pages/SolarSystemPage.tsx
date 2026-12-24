@@ -18,6 +18,7 @@ import {
   PanelRightOpen,
   Map as MapIcon,
 } from 'lucide-react';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { SolarSystemScene, type SolarCameraPreset } from '@/components/three/SolarSystemScene';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,7 @@ import type { CelestialBody } from '@/types/astronomy';
 
 export default function SolarSystemPage() {
   const navigate = useNavigate();
+  const touchKeys = useRef(new Set<string>());
   const simDaysRef = useRef(0);
   const [playing, setPlaying] = useState(true);
   const [timeSpeed, setTimeSpeed] = useState(1);
@@ -118,7 +120,7 @@ export default function SolarSystemPage() {
   const distFromEarthAU = Math.abs(selectedBody.distanceAU - 1.0);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[0, 28, 58]} fov={46} bloomThreshold={0.78}>
         <SolarSystemScene
           selectedId={selectedBodyId}
@@ -133,11 +135,15 @@ export default function SolarSystemPage() {
           cameraPreset={cameraPreset}
           presetSignal={presetSignal}
           flightMode={flightMode}
+          touchKeys={touchKeys}
           onFlightTelemetry={(speed, dist) => setFlightStats({ speed, dist })}
           onSelect={handleSelect}
           resetSignal={resetSignal}
         />
       </SpaceCanvas>
+
+      <SimulationHud>
+      <HudPanel label="Camera">
 
       {/* Top Left Scale, Camera Presets & Flight Mode */}
       <div className="absolute top-3 left-3 z-20 flex flex-col gap-2 max-w-sm">
@@ -164,6 +170,7 @@ export default function SolarSystemPage() {
             variant={flightMode ? 'cyber' : 'outline'}
             className="h-6 px-2 text-[10px]"
             onClick={() => {
+              touchKeys.current.clear();
               setFlightMode((v) => !v);
               setFollowBodyId(null);
             }}
@@ -172,7 +179,7 @@ export default function SolarSystemPage() {
           </Button>
         </div>
 
-        <div className="glass-panel rounded-md px-2.5 py-1.5 flex items-center gap-1 font-mono text-[10px]">
+        <div className="glass-panel rounded-md px-2.5 py-1.5 flex flex-wrap items-center gap-1 font-mono text-[10px]">
           <Camera className="h-3 w-3 text-sky-400 mr-1" />
           {(['perspective', 'top', 'cinematic'] as const).map((p) => (
             <button
@@ -192,6 +199,20 @@ export default function SolarSystemPage() {
 
         {flightMode ? (
           <div className="glass-panel rounded-md border border-cyan-400/35 bg-cyan-950/50 px-3 py-2 font-mono text-[10px] text-cyan-100 space-y-1">
+            <div className="flex flex-wrap gap-1">
+              {Object.entries({ w: 'Forward', s: 'Back', a: 'Left', d: 'Right', e: 'Up', q: 'Down', shift: 'Boost' }).map(([key, label]) => (
+                <button type="button" key={key} className="touch-none select-none rounded bg-sky-900/70 px-2 active:bg-sky-500"
+                  onPointerDown={e => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    touchKeys.current.add(key);
+                  }}
+                  onLostPointerCapture={() => touchKeys.current.delete(key)}
+                  onPointerCancel={() => touchKeys.current.delete(key)}
+                  onPointerUp={() => touchKeys.current.delete(key)}>
+                  {label}
+                </button>
+              ))}
+            </div>
             <div><strong>WASD</strong> thrust · <strong>Q/E</strong> up/down · <strong>Shift</strong> boost</div>
             <div className="flex justify-between text-cyan-300">
               <span>Vel: {flightStats.speed.toFixed(1)} u/s</span>
@@ -206,8 +227,10 @@ export default function SolarSystemPage() {
         ) : null}
       </div>
 
+      </HudPanel>
+      <HudPanel label="Objects">
       {/* Top Right Quick Body Selector with color thumbnails */}
-      <div className="absolute top-3 right-3 z-20 hidden sm:flex flex-wrap justify-end gap-1 max-w-lg">
+      <div className="absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1 max-w-lg">
         {SOLAR_SYSTEM_DATA.map((b) => (
           <button
             key={b.id}
@@ -232,18 +255,20 @@ export default function SolarSystemPage() {
         ))}
       </div>
 
+      </HudPanel>
+      <HudPanel label="Info" onOpen={() => setShowInfo(true)}>
       {/* Collapsible Floating Info Panel */}
       {!showInfo ? (
         <button
           type="button"
           onClick={() => setShowInfo(true)}
           aria-label="Open object info panel"
-          className="absolute right-3 bottom-20 z-20 glass-panel rounded-md p-2 text-sky-300 hidden sm:inline-flex"
+          className="absolute right-3 bottom-20 z-20 glass-panel rounded-md p-2 text-sky-300 inline-flex"
         >
           <PanelRightOpen className="h-4 w-4" />
         </button>
       ) : (
-        <aside className="absolute right-3 bottom-20 z-20 w-[295px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs hidden sm:block">
+        <aside className="absolute right-3 bottom-20 z-20 w-[295px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs block">
           <div className="flex items-start justify-between gap-2">
             <div>
               <div className="hud-label">{selectedBody.type.replace('-', ' ')}</div>
@@ -339,6 +364,8 @@ export default function SolarSystemPage() {
         </aside>
       )}
 
+      </HudPanel>
+      <HudPanel label="Time">
       {/* Bottom Simulation Controls Dock */}
       <div className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 w-[calc(100%-24px)] max-w-4xl">
         <div className="glass-panel-strong rounded-lg px-3 py-2 flex flex-wrap items-center justify-between gap-2.5">
@@ -346,7 +373,7 @@ export default function SolarSystemPage() {
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDirection(-1)} title="Reverse timeline">
               <Rewind className={`h-3.5 w-3.5 ${direction === -1 ? 'text-sky-300' : ''}`} />
             </Button>
-            <Button size="icon" variant="default" className="h-8 w-8" onClick={() => setPlaying((p) => !p)} title="Play/Pause (Space)">
+            <Button size="icon" variant="default" className="h-8 w-8" onClick={() => setPlaying((p) => !p)} title="Play/Pause (Space)" aria-pressed={playing}>
               {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             </Button>
             <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDirection(1)} title="Forward timeline">
@@ -397,6 +424,8 @@ export default function SolarSystemPage() {
           </div>
         </div>
       </div>
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }

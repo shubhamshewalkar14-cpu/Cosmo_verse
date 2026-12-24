@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Play, Pause, RotateCcw, Plus, Trash2, ArrowUpRight, Magnet, GitCommit, Save, Download, FolderOpen } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line as ReLine, YAxis, Tooltip } from 'recharts';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { GravityScene } from '@/components/three/GravityScene';
 import { Button } from '@/components/ui/button';
@@ -228,7 +229,7 @@ export default function GravitySandboxPage() {
     : 0;
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[0, preset.cameraDistance * 0.65, preset.cameraDistance]} fov={46} bloomThreshold={0.7}>
         <GravityScene
           bodies={bodies}
@@ -243,9 +244,12 @@ export default function GravitySandboxPage() {
         />
       </SpaceCanvas>
 
+      <SimulationHud>
+      <HudPanel label="Status">
+
       {/* Top left status */}
       <div className="pointer-events-none absolute top-3 left-3 z-20 flex flex-wrap items-center gap-2">
-        <div className="pointer-events-auto glass-panel rounded-md px-3 py-1.5 flex items-center gap-2 text-xs">
+        <div className="pointer-events-auto glass-panel rounded-md px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
           <DataBadge provenance="SIMULATED" />
           <span className="font-mono text-[10px] text-slate-300">Velocity Verlet (Web Worker)</span>
           <span className="text-slate-600">|</span>
@@ -254,6 +258,8 @@ export default function GravitySandboxPage() {
         </div>
       </div>
 
+      </HudPanel>
+      <HudPanel label="Lab">
       {/* Right panel */}
       <aside className="absolute right-3 top-3 bottom-16 z-20 w-[308px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg flex flex-col overflow-hidden text-xs">
         <div className="flex border-b border-sky-400/15 font-mono text-[10px] uppercase tracking-wider">
@@ -431,8 +437,10 @@ export default function GravitySandboxPage() {
         </div>
       </aside>
 
+      </HudPanel>
+      <HudPanel label="Controls">
       {/* Bottom control dock */}
-      <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2 glass-panel-strong rounded-lg px-3 py-2 max-w-[calc(100vw-340px)]">
+      <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2 glass-panel-strong rounded-lg px-3 py-2 max-w-[calc(100%-340px)]">
         <Button size="icon" variant="default" className="h-8 w-8" onClick={() => setPlaying((p) => !p)} title={playing ? 'Pause' : 'Play'}>
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
         </Button>
@@ -453,6 +461,8 @@ export default function GravitySandboxPage() {
           <Magnet className="h-3 w-3 text-rose-300" /> Grav
         </Button>
       </div>
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }
