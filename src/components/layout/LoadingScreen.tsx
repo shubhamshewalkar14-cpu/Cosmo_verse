@@ -2,7 +2,7 @@ import React from 'react';
 
 export function LoadingScreen({ label = 'Initializing CosmoVerse...' }: { label?: string }) {
   return (
-    <div className="flex h-full min-h-[320px] w-full flex-col items-center justify-center bg-[#03050a] text-slate-200">
+    <div role="status" className="flex h-full min-h-[320px] w-full flex-col items-center justify-center bg-[#03050a] text-slate-200">
       <div className="relative h-16 w-16">
         <svg viewBox="0 0 64 64" className="h-full w-full animate-spin-slow">
           <circle cx="32" cy="32" r="26" fill="none" stroke="rgba(56,189,248,0.18)" strokeWidth="1.5" strokeDasharray="6 4" />

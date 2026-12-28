@@ -1,12 +1,12 @@
-import React, { Suspense, lazy, useRef, useState, useEffect } from 'react';
+import { loadModule } from '@/components/layout/Recovery';
+import React, { Suspense, useRef, useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Bookmark, Sparkles, Map as MapIcon, Globe } from 'lucide-react';
 import { LoadingScreen } from '@/components/layout/LoadingScreen';
 
-const EarthMapExplorer = lazy(() => import('@/components/earth/EarthMapExplorer'));
-import { WebGLBoundary } from '@/components/three/WebGLBoundary';
+const EarthMapExplorer = loadModule(() => import('@/components/earth/EarthMapExplorer'));
 import type { LightingMode } from '@/components/three/PlanetMesh';
-const PlanetDetails = lazy(() => import('./PlanetDetails'));
+const PlanetDetails = loadModule(() => import('./PlanetDetails'));
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { SOLAR_SYSTEM_DATA, getBodyById } from '@/data/planets';
@@ -108,7 +108,7 @@ export default function PlanetExplorerPage() {
       {/* Lazy-loaded CesiumJS 3D Earth Map Mode (Three.js Planet View unmounted!) */}
       {body.id === 'earth' && earthViewMode === 'map' ? (
         <Suspense fallback={<LoadingScreen label="Loading CesiumJS 3D Earth Map..." />}>
-          <WebGLBoundary fallbackTitle="Earth Map unavailable"><EarthMapExplorer /></WebGLBoundary>
+          <EarthMapExplorer />
         </Suspense>
       ) : (
         <Suspense fallback={<LoadingScreen label="Preparing planet and charts…" />}>

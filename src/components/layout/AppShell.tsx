@@ -1,3 +1,4 @@
+import { RouteView } from './Recovery';
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Maximize2, Minimize2, Wifi, WifiOff } from 'lucide-react';
@@ -155,7 +156,7 @@ export function AppShell() {
 
         {/* Page Content */}
         <main className={cn('relative flex-1 min-h-0', isViewportPage ? 'simulation-main overflow-hidden' : 'overflow-y-auto p-3 sm:p-4 md:p-6 cosmic-grid')}>
-          <Outlet />
+          <RouteView key={location.pathname}><Outlet /></RouteView>
         </main>
       </div>
     </div>

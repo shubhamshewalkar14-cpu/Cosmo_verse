@@ -154,6 +154,8 @@ export default function EarthMapExplorer() {
     const observer = new ResizeObserver(adapt);
     observer.observe(containerRef.current);
     adapt();
+    const lost = () => setFailed(true);
+    viewer.canvas.addEventListener('webglcontextlost', lost);
     const offError = viewer.scene.renderError.addEventListener(() => setFailed(true));
 
 
@@ -261,6 +263,7 @@ export default function EarthMapExplorer() {
 
     return () => {
       observer.disconnect();
+      viewer.canvas.removeEventListener('webglcontextlost', lost);
       offError();
       gridEntitiesRef.current = [];
       placeEntitiesRef.current = [];

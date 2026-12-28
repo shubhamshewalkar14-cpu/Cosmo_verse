@@ -22,9 +22,13 @@ export function SpaceCanvas({
   enableBloom = true,
   bloomThreshold = 0.72,
 }: SpaceCanvasProps) {
+  const [lost, setLost] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(!document.hidden);
   useEffect(() => {
+    const node = container.current;
+    const onLost = () => setLost(true);
+    node?.addEventListener('webglcontextlost', onLost, true);
     let inView = true;
     const sync = () => setVisible(inView && !document.hidden);
     const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(([entry]) => {
@@ -34,6 +38,7 @@ export function SpaceCanvas({
     if (container.current) observer?.observe(container.current);
     document.addEventListener('visibilitychange', sync);
     return () => {
+      node?.removeEventListener('webglcontextlost', onLost, true);
       observer?.disconnect();
       document.removeEventListener('visibilitychange', sync);
     };
@@ -43,6 +48,7 @@ export function SpaceCanvas({
   const preset = GRAPHICS_PRESETS[graphicsQuality];
   const useBloom = enableBloom && preset.enableBloom && bloomIntensity > 0.02;
 
+  if (lost) throw new Error('WebGL context lost');
   return (
     <WebGLBoundary>
       <div ref={container} className={className}>
