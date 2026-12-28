@@ -67,7 +67,8 @@ try {
       requestedJsRaw:js.reduce((a,b)=>a+b.raw,0),requestedJsGzip:js.reduce((a,b)=>a+b.gzip,0),local};
     console.log(route,timing,local.length,sample.requestedJsGzip);
     metrics.samples.push(sample);
-    await page.screenshot({path:dir+'/'+label+'-'+(route.includes('?')?'map':route.slice(1)||'landing')+'.jpg',quality:83});
+    // Software WebGL readback can be slow. Capture after timing the sample.
+    await page.screenshot({path:dir+'/'+label+'-'+(route.includes('?')?'map':route.slice(1)||'landing')+'.jpg',quality:83,timeout:120000});
     await page.close();
   }
   writeFileSync(dir+'/'+label+'.json', JSON.stringify(metrics,null,2)+'\n');

@@ -99,7 +99,8 @@ export function generateSatelliteTrack(
   record: SatelliteRecord,
   startDate: Date,
   samples = 96
-): { orbit: Array<[number, number, number]>; ground: Array<[number, number, number]> } {
+){
+  const geodetic: Array<{lat:number; lon:number; altKm:number}> = [];
   const orbit: Array<[number, number, number]> = [];
   const ground: Array<[number, number, number]> = [];
 
@@ -117,6 +118,7 @@ export function generateSatelliteTrack(
       const lon = satellite.degreesLong(gd.longitude);
       const alt = gd.height;
       if (!Number.isFinite(lat + lon + alt) || alt <= 0) continue;
+      geodetic.push({lat,lon,altKm:alt});
       const pOrbit = geodeticToScenePosition(lat, lon, alt);
       const pGround = geodeticToScenePosition(lat, lon, 15);
       // Scale ground point onto Earth surface slightly raised
@@ -129,5 +131,5 @@ export function generateSatelliteTrack(
     // Return empty arrays on invalid TLE
   }
 
-  return { orbit, ground };
+  return { orbit, ground, geodetic };
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import * as Cesium from 'cesium';
 
 type Source = 'satellite' | 'osm' | 'offline';
@@ -22,12 +22,24 @@ async function providerFor(source: Source): Promise<Cesium.ImageryProvider> {
 }
 
 // Register after the viewer setup effect. A single owner swaps and destroys layers.
-export function useMapImagery(ref: RefObject<Pick<Cesium.CesiumWidget, 'isDestroyed' | 'scene' | 'imageryLayers'>>) {
+export function useMapImagery(ref: RefObject<Pick<Cesium.CesiumWidget, 'isDestroyed' | 'scene' | 'imageryLayers'>>, opacity = 1) {
   const [request, setRequest] = useState<{ source: Source; fallback: boolean }>({
     source: 'satellite', fallback: false,
   });
   const [active, setActive] = useState<Source | null>(null);
   const [failed, setFailed] = useState(false);
+  const alpha = useRef(opacity);
+  const offline = useRef<Cesium.ImageryProvider>();
+
+  // Do not re-request tiles when changing opacity. A pending provider must
+  // also inherit the latest setting, even after an online-to-offline swap.
+  useEffect(() => {
+    alpha.current = opacity;
+    const viewer = ref.current;
+    if (!viewer || viewer.isDestroyed() || !viewer.imageryLayers.length) return;
+    viewer.imageryLayers.get(0).alpha = opacity;
+    viewer.scene.requestRender();
+  }, [ref, opacity]);
 
   useEffect(() => {
     const viewer = ref.current;
@@ -43,6 +55,7 @@ export function useMapImagery(ref: RefObject<Pick<Cesium.CesiumWidget, 'isDestro
       setActive(null);
       if (source !== 'offline') setRequest({ source: 'offline', fallback: true });
       else {
+        offline.current = undefined;
         viewer.imageryLayers.removeAll(true);
         viewer.scene.requestRender();
         setFailed(true);
@@ -52,11 +65,14 @@ export function useMapImagery(ref: RefObject<Pick<Cesium.CesiumWidget, 'isDestro
     // React StrictMode can clean up a mount before this microtask runs.
     void Promise.resolve().then(async () => {
       if (cancelled) return;
-      const provider = await providerFor(source);
+      // Switching to a network layer should not require decoding the same 2K
+      // image again if tiles fail. Keep one provider for this map mount only.
+      const provider = source === 'offline' && offline.current ? offline.current : await providerFor(source);
       if (cancelled || viewer.isDestroyed()) return;
+      if (source === 'offline') offline.current = provider;
       window.clearTimeout(timer);
       viewer.imageryLayers.removeAll(true);
-      viewer.imageryLayers.addImageryProvider(provider);
+      viewer.imageryLayers.addImageryProvider(provider).alpha = alpha.current;
       offError = provider.errorEvent.addEventListener(() => {
         // Don't mutate Cesium's layer collection during tile traversal.
         queueMicrotask(fallback);

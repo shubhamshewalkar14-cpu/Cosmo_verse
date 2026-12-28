@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Cesium from 'cesium';
 import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css';
-import { installLayers, type CountryFeature } from './mapLayers';
+import { installLayers, setOverlayOpacity, type CountryFeature } from './mapLayers';
+import { MeasurePanel, type PickPoint } from './MeasurePanel';
+import { SatellitePanel } from './SatellitePanel';
 import { geocodePlace } from './geocoding';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import {
@@ -11,7 +13,7 @@ import {
   RotateCcw,
   Compass,
   Navigation,
-  Grid,
+  Layers,
   Copy,
   Check,
   Maximize2,
@@ -51,6 +53,8 @@ interface SelectedInfo {
 }
 
 const GLOBE_DEFAULT_HEIGHT = 17500000;
+const defaultOpacity = { Imagery: 100, Borders: 100, Cities: 100, Grid: 100 };
+type Layer = keyof typeof defaultOpacity;
 let lastSearchAt = 0;
 let lastSelection: SelectedInfo | undefined;
 
@@ -60,6 +64,12 @@ export default function EarthMapExplorer() {
   const copyTimer = useRef<number>();
   const containerRef = useRef<HTMLDivElement>(null);
   const viewerRef = useRef<Cesium.CesiumWidget | null>(null);
+  const pick: PickPoint = useRef(null);
+  const [tool, setTool] = useState<'Measure' | 'Satellites' | null>(null);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [opacity, setOpacity] = useState(defaultOpacity);
+  const [following, setFollowing] = useState(false);
+  const layersButton = useRef<HTMLButtonElement>(null);
   const countriesDsRef = useRef<Cesium.GeoJsonDataSource | null>(null);
   const gridEntitiesRef = useRef<Cesium.Entity[]>([]);
   const placeEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -91,6 +101,9 @@ export default function EarthMapExplorer() {
   });
   const openLocation = (info: SelectedInfo) => {
     geocode.current?.abort();
+    setLayersOpen(false);
+    setFollowing(false);
+    setTool(null);
     lastSelection = info;
     setGeoStatus(null);
     setSelected(info);
@@ -143,6 +156,13 @@ export default function EarthMapExplorer() {
     });
 
     viewerRef.current = viewer;
+    // The widget pauses its clock while changed entity batches are being built.
+    // Draw the newly ready borders/grid once, even when the camera stays still.
+    let ready = viewer.clock.canAnimate;
+    const offReady = viewer.clock.onTick.addEventListener(() => {
+      if (!ready && viewer.clock.canAnimate) viewer.scene.requestRender();
+      ready = viewer.clock.canAnimate;
+    });
     // Cesium uses CSS pixels by default. Bound fragment work on large displays.
     const adapt = () => {
       const pixels = viewer.canvas.clientWidth * viewer.canvas.clientHeight;
@@ -170,6 +190,16 @@ export default function EarthMapExplorer() {
     const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
     handler.setInputAction((movement: { position: Cesium.Cartesian2 }) => {
       setSearchOpen(false);
+      const hit = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
+      if (!hit) return;
+      const coordinate = Cesium.Cartographic.fromCartesian(hit);
+      const lat = Cesium.Math.toDegrees(coordinate.latitude);
+      const lon = Cesium.Math.toDegrees(coordinate.longitude);
+      setHud(prev => ({...prev,lat,lon}));
+      if (pick.current) {
+        pick.current({lat,lon});
+        return;
+      }
       const picked = viewer.scene.pick(movement.position);
       if (Cesium.defined(picked) && picked.id instanceof Cesium.Entity) {
         const entity = picked.id;
@@ -200,14 +230,6 @@ export default function EarthMapExplorer() {
           const popYr = entity.properties?.POP_YEAR?.getValue();
           const continent = String(entity.properties?.CONTINENT?.getValue() || 'Unknown');
           const subregion = String(entity.properties?.SUBREGION?.getValue() || 'Not Available');
-          const cartesian = viewer.camera.pickEllipsoid(movement.position, viewer.scene.globe.ellipsoid);
-          let lat = 0;
-          let lon = 0;
-          if (cartesian) {
-            const carto = Cesium.Cartographic.fromCartesian(cartesian);
-            lat = Cesium.Math.toDegrees(carto.latitude);
-            lon = Cesium.Math.toDegrees(carto.longitude);
-          }
           openLocation({
             title: String(cName),
             kind: 'Country',
@@ -219,15 +241,17 @@ export default function EarthMapExplorer() {
             description: `Selected sovereign boundary from Natural Earth 110m Public Domain dataset.`,
             source: 'Natural Earth 110m (CC0)',
           });
+          return;
         }
       }
+      openLocation({title:'Coordinates',kind:'Location',subtitle:formatCoord(lat,lon),lat,lon,source:'WGS84 globe intersection'});
     }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 
     // Live cursor coordinates + camera altitude + compass heading
     handler.setInputAction((movement: { endPosition: Cesium.Cartesian2 }) => {
       if (viewer.isDestroyed()) return;
       const cartesian = viewer.camera.pickEllipsoid(movement.endPosition, viewer.scene.globe.ellipsoid);
-      if (cartesian && viewer.camera.positionCartographic.height < 5000000) {
+      if (cartesian) {
         const carto = Cesium.Cartographic.fromCartesian(cartesian);
         cancelAnimationFrame(renderFrame);
         renderFrame = requestAnimationFrame(() => {
@@ -263,6 +287,7 @@ export default function EarthMapExplorer() {
 
     return () => {
       observer.disconnect();
+      offReady();
       viewer.canvas.removeEventListener('webglcontextlost', lost);
       offError();
       gridEntitiesRef.current = [];
@@ -287,40 +312,44 @@ export default function EarthMapExplorer() {
     };
   }, []);
 
-  const imagery = useMapImagery(viewerRef);
+  const imagery = useMapImagery(viewerRef, opacity.Imagery / 100);
 
   // Toggle boundaries / grid / places
   useEffect(() => {
-    if (countriesDsRef.current) countriesDsRef.current.show = showBoundaries;
+    const borders = countriesDsRef.current;
+    if (!borders) return;
+    borders.show = showBoundaries && opacity.Borders > 0;
+    setOverlayOpacity(borders.entities.values, opacity.Borders / 100);
     viewerRef.current?.scene.requestRender();
-  }, [showBoundaries, countries]);
+  }, [showBoundaries, countries, opacity.Borders]);
 
   useEffect(() => {
     gridEntitiesRef.current.forEach((e) => {
-      e.show = showGrid;
+      e.show = showGrid && opacity.Grid > 0;
     });
+    setOverlayOpacity(gridEntitiesRef.current, opacity.Grid / 100);
     viewerRef.current?.scene.requestRender();
-  }, [showGrid]);
+  }, [showGrid, opacity.Grid]);
 
   useEffect(() => {
     placeEntitiesRef.current.forEach((e) => {
-      e.show = showPlaces;
+      e.show = showPlaces && opacity.Cities > 0;
     });
+    setOverlayOpacity(placeEntitiesRef.current, opacity.Cities / 100);
     viewerRef.current?.scene.requestRender();
-  }, [showPlaces]);
+  }, [showPlaces, opacity.Cities]);
 
-  const flyTo = (lat: number, lon: number, heightM = 450000, pitchDeg = -55) => {
+  const flyTo = (lat: number, lon: number, rangeM = 450000, pitchDeg = -55) => {
     const viewer = viewerRef.current;
     if (!viewer || viewer.isDestroyed()) return;
+    setFollowing(false);
+    const reduced = useSettingsStore.getState().reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     viewer.scene.requestRender();
-    viewer.camera.flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(lon, lat, heightM),
-      orientation: {
-        heading: 0,
-        pitch: Cesium.Math.toRadians(pitchDeg),
-        roll: 0,
-      },
-      duration: 1.6,
+    // Tilt around the selected point, not around a camera directly above it.
+    const target = new Cesium.BoundingSphere(Cesium.Cartesian3.fromDegrees(lon, lat), 0);
+    viewer.camera.flyToBoundingSphere(target, {
+      offset: new Cesium.HeadingPitchRange(0, Cesium.Math.toRadians(pitchDeg), rangeM),
+      duration: reduced ? 0 : 1.6,
     });
   };
 
@@ -390,7 +419,7 @@ export default function EarthMapExplorer() {
     const directCoord = parseLatLonInput(q);
     if (directCoord) {
       dropSearchPin(directCoord.lat, directCoord.lon, formatCoord(directCoord.lat, directCoord.lon));
-      flyTo(directCoord.lat, directCoord.lon, 320000, -60);
+      flyTo(directCoord.lat, directCoord.lon, 320000, -90);
       openLocation({
         title: 'Coordinates',
         kind: 'Location',
@@ -510,19 +539,42 @@ export default function EarthMapExplorer() {
     return { places, countries: cntry, isCoord: Boolean(parseLatLonInput(searchQuery)) };
   }, [searchQuery, countries]);
 
+  const overlays = {
+    Borders: [showBoundaries, setShowBoundaries],
+    Cities: [showPlaces, setShowPlaces],
+    Grid: [showGrid, setShowGrid],
+  } as const;
+  const closeLayers = () => {
+    setLayersOpen(false);
+    layersButton.current?.focus();
+  };
+  const closeTool = () => {
+    setFollowing(false);
+    setTool(null);
+  };
+
   if (failed) throw new Error('Earth Map WebGL rendering stopped');
   // Subtle dynamic scale bar approximation based on camera altitude
   const scaleKm = Math.max(1, Math.round(hud.altitudeKm * 0.14));
 
   return (
     <div ref={mapRef} data-testid="earth-map"
+      onKeyDown={event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (searchOpen) setSearchOpen(false);
+        else if (layersOpen) closeLayers();
+        else if (tool) closeTool();
+      }}
       className={`earth-map overflow-hidden border border-sky-400/20 bg-[#02040a] ${isFullscreen ? 'fixed inset-0 z-50 h-dvh w-screen' : 'relative h-[calc(100dvh-145px)] min-h-[540px] w-full rounded-lg'}`}>
       {/* CesiumJS Globe Container */}
-      <div ref={containerRef} className="h-full w-full" />
+      <div ref={containerRef} className="h-full w-full" onPointerDown={() => {
+        setLayersOpen(false);
+        setFollowing(false);
+      }} />
 
       {imagery.pending && <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center"><span className="glass-panel-strong rounded px-4 py-2 text-xs">Preparing globe imagery…</span></div>}
       {/* Top Left Floating Search Bar */}
-      <div className="absolute top-3 left-3 z-30 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
+      <div className="map-search absolute top-3 left-3 z-30 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -534,8 +586,7 @@ export default function EarthMapExplorer() {
           <input
             value={searchQuery}
             aria-label="Search map"
-            onFocus={() => setSearchOpen(true)}
-            onKeyDown={(e) => { if (e.key === 'Escape') setSearchOpen(false); }}
+            onFocus={() => { setLayersOpen(false); setSearchOpen(true); }}
             onChange={(e) => {
               geocode.current?.abort();
               setGeoStatus(null);
@@ -546,7 +597,11 @@ export default function EarthMapExplorer() {
             className="min-w-0 flex-1 bg-transparent text-xs text-slate-100 placeholder:text-slate-500 focus:outline-none"
           />
           {searchQuery && (
-            <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-white">
+            <button type="button" aria-label="Clear map search" onClick={() => {
+              geocode.current?.abort();
+              setGeoStatus(null);
+              setSearchQuery('');
+            }} className="text-slate-400 hover:text-white">
               <X className="h-3.5 w-3.5" />
             </button>
           )}
@@ -613,8 +668,26 @@ export default function EarthMapExplorer() {
       </div>
 
       {/* Top Right Quick Controls (Imagery + Layers + Return to Solar System) */}
-      <div role="group" aria-label="Map layers and fullscreen" className="map-tools absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[60%]">
-        <div className="glass-panel-strong flex rounded-md border border-sky-400/20 p-0.5 font-mono text-[10px]">
+      <div role="group" aria-label="Map layers and fullscreen" className="map-tools absolute top-3 right-3 z-20 flex flex-wrap justify-end gap-1.5 max-w-[calc(100%-350px)]">
+        {(['Measure','Satellites'] as const).map(name =>
+          <Button key={name} size="sm" variant={tool === name ? 'default' : 'outline'} aria-pressed={tool === name}
+            className="h-7 px-2 text-[11px]" onClick={() => {
+              geocode.current?.abort();
+              setSearchOpen(false);
+              setLocationOpen(false);
+              setLayersOpen(false);
+              setFollowing(false);
+              setTool(tool === name ? null : name);
+            }}>{name}</Button>)}
+        <Button ref={layersButton} size="sm" variant={layersOpen ? 'default' : 'outline'}
+          aria-expanded={layersOpen} aria-controls="map-opacity" className="h-7 gap-1 px-2 text-[11px]"
+          onClick={() => {
+            setSearchOpen(false);
+            setLayersOpen(v => !v);
+          }}>
+          <Layers size={15}/> Layers
+        </Button>
+        <div className="map-base glass-panel-strong flex rounded-md border border-sky-400/20 p-0.5 font-mono text-[10px]">
           {(['satellite', 'osm', 'offline'] as const).map((m) => (
             <button
               key={m}
@@ -629,31 +702,69 @@ export default function EarthMapExplorer() {
             </button>
           ))}
         </div>
-        <Button size="sm" variant={showBoundaries ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowBoundaries((v) => !v)}>
-          Borders
-        </Button>
-        <Button size="sm" variant={showPlaces ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowPlaces((v) => !v)}>
-          Cities
-        </Button>
-        <Button size="sm" variant={showGrid ? 'secondary' : 'ghost'} className="h-7 px-2 text-[10px]" onClick={() => setShowGrid((v) => !v)}>
-          <Grid className="h-3 w-3" /> Grid
-        </Button>
-        <Button size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => navigate('/solar-system')}>
-          <Orbit className="h-3 w-3" /> Solar System
+        {(Object.keys(overlays) as (keyof typeof overlays)[]).map(name => {
+          const [shown, setShown] = overlays[name];
+          const visible = shown && opacity[name] > 0;
+          return <Button key={name} size="sm" aria-pressed={visible} variant={visible ? 'secondary' : 'ghost'}
+            className="map-overlay h-7 px-2 text-[10px]" onClick={() => {
+              if (!opacity[name]) setOpacity(prev => ({ ...prev, [name]: 100 }));
+              setShown(!visible);
+            }}>{name}</Button>;
+        })}
+        <Button aria-label="Solar System" title="Solar System" size="sm" variant="outline" className="h-7 px-2 text-[10px]" onClick={() => navigate('/solar-system')}>
+          <Orbit className="h-3 w-3" /> <span>Solar System</span>
         </Button>
         <Button size="sm" variant="ghost" className="h-7 px-2" onClick={toggleFullscreen} title={isFullscreen ? "Exit map fullscreen" : "Map fullscreen"}>
           {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
         </Button>
       </div>
 
+      {layersOpen && (
+        <aside id="map-opacity" aria-label="Layer opacity" className="map-instrument glass-panel-strong absolute right-3 bottom-16 z-20 space-y-2 overflow-y-auto rounded-lg p-3 text-xs">
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-sm font-semibold text-sky-100">Layer opacity</h3>
+            <button aria-label="Close layers" onClick={closeLayers}><X size={14}/></button>
+          </div>
+          {(Object.keys(opacity) as Layer[]).map(name => {
+            const value = name === 'Imagery' || overlays[name][0] ? opacity[name] : 0;
+            return <label key={name} className="flex items-center gap-2">
+              <span className="w-14">{name}</span>
+              <input type="range" min={0} max={100} step={5} className="min-w-0 flex-1 accent-sky-400"
+                aria-label={name + ' opacity'} aria-valuetext={value + '%'} value={value}
+                onChange={event => {
+                  const percent = event.target.valueAsNumber;
+                  if (name !== 'Imagery') overlays[name][1](percent > 0);
+                  setOpacity(prev => ({ ...prev, [name]: percent }));
+                }}/>
+              <span className="w-9 text-right font-mono text-cyan-200">{value}%</span>
+            </label>;
+          })}
+          <button onClick={() => {
+            setOpacity(defaultOpacity);
+            Object.values(overlays).forEach(([,setShown]) => setShown(true));
+          }}>Reset opacity</button>
+        </aside>
+      )}
+
+      {tool && viewerRef.current && (
+        <aside hidden={layersOpen} className="map-instrument glass-panel-strong absolute right-3 bottom-16 z-20 space-y-2 overflow-y-auto rounded-lg p-3 text-xs" aria-label={tool}>
+          <div className="flex items-center justify-between">
+            <h3 className="font-display text-sm font-semibold text-sky-100">{tool}</h3>
+            <button aria-label="Close map tool" onClick={closeTool}><X size={14}/></button>
+          </div>
+          {tool === 'Measure' ? <MeasurePanel viewer={viewerRef.current} pick={pick}/> :
+            <SatellitePanel viewer={viewerRef.current} follow={following} setFollow={setFollowing}/>}
+        </aside>
+      )}
+
       {/* Selected Location Compact Floating Panel */}
-      {selected && !locationOpen && (
+      {!layersOpen && !tool && selected && !locationOpen && (
         <button className="absolute bottom-24 right-3 z-20 glass-panel-strong rounded-md px-3 py-2 text-xs text-sky-200"
           onClick={() => setLocationOpen(true)} type="button" aria-label="Show location info">
           <MapPin className="inline h-4 w-4" /> {selected.title}
         </button>
       )}
-      {selected && locationOpen && (
+      {!layersOpen && !tool && selected && locationOpen && (
         <aside className="map-location absolute right-3 bottom-14 z-20 w-[290px] max-w-[calc(100%-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-2.5 max-h-[60%] overflow-y-auto">
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -750,7 +861,7 @@ export default function EarthMapExplorer() {
             : imagery.active && credits[imagery.active]}
           {imagery.pending && ' Loading imagery…'}
           {imagery.failed ? 'Imagery unavailable — select a layer to retry' : imagery.fallback && ' · Online layer unavailable'}
-          {boundaryError ? ' · Borders unavailable' : showBoundaries && countries.length > 0 && ' · Natural Earth'}
+          {boundaryError ? ' · Borders unavailable' : showBoundaries && opacity.Borders > 0 && countries.length > 0 && ' · Natural Earth'}
         </div>
       </div>
     </div>

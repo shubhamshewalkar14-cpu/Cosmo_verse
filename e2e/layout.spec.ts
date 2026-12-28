@@ -18,6 +18,8 @@ for (const route of routes) {
     await page.setViewportSize({ width: 360, height: 800 });
     await page.goto(route);
     await expect(page.locator(route === '/' ? 'h1' : 'main')).toBeVisible();
+    await expect(page.getByText(/^(Loading module|Opening module|Preparing planet and charts)/)).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({hasText:'This view'})).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe(route.split('?')[0]);
     if (route.includes('mode=map')) {
       await expect(page.getByTestId('map-source')).toContainText('Offline');

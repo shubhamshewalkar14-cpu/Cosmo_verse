@@ -1,4 +1,4 @@
-name: V3.1 validation
+name: CosmoVerse validation
 on: [push, pull_request]
 permissions:
   contents: read

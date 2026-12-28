@@ -38,6 +38,10 @@ test('switch worlds and Earth lighting without accumulating canvases', async ({ 
 
 test('single imagery request, real fallback, zoom, history, direct link and reload', async ({ page }) => {
   let streetRequests = 0;
+  let offlineRequests = 0;
+  page.on('request', request => {
+    if (request.url().endsWith('/textures/2k_earth_daymap.jpg')) offlineRequests++;
+  });
   await page.route('https://tile.openstreetmap.org/**', route => {
     streetRequests++;
     return route.abort();
@@ -73,9 +77,11 @@ test('single imagery request, real fallback, zoom, history, direct link and relo
   await page.goto(mapPath);
   await expect(map).toBeVisible();
   await expect(source).toContainText('Offline');
+  const beforeStreet = offlineRequests;
   await button(page, 'Street').click();
   await expect.poll(() => streetRequests).toBeGreaterThan(0);
   await expect(button(page, 'Offline')).toHaveAttribute('aria-pressed', 'true');
+  expect(offlineRequests).toBe(beforeStreet);
   const search = page.getByLabel('Search map');
   await search.fill('18.52, 73.85');
   await search.press('Enter');
@@ -84,6 +90,23 @@ test('single imagery request, real fallback, zoom, history, direct link and relo
   await button(page, 'Planet View').click();
   await expect(map).toHaveCount(0);
   await expect(page.locator('main canvas')).toHaveCount(1);
+});
+
+test('tilted camera keeps a coordinate search centered with reduced motion', async ({page}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(mapPath);
+  const map = page.getByTestId('earth-map');
+  await expect(page.getByTestId('map-source')).toContainText('Offline');
+  const search = page.getByLabel('Search map');
+  await search.fill('18.52, 73.85');
+  await search.press('Enter');
+  await expect(map.getByText(/^Alt:/)).toHaveText('Alt: 320 km');
+  await map.getByTitle('Perspective View').click();
+  await expect(map.getByText(/^Alt:/)).not.toHaveText('Alt: 320 km');
+  await button(page, 'Close location panel').click();
+  await map.locator('canvas').first().hover();
+  // Allow for sub-pixel rounding of the mouse position in Chromium.
+  await expect(map.locator('span').filter({ hasText: /^18\.5\d+° N, 73\.8\d+° E$/ })).toBeVisible();
 });
 
 test('missing local imagery can be retried', async ({page}) => {

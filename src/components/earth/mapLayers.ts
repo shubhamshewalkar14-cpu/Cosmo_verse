@@ -1,6 +1,62 @@
 import * as Cesium from 'cesium';
 import { EARTH_PLACES } from '@/data/earthCities';
 
+// Small, short-lived tool paths must be visible in the next requested frame.
+// The entity batch builds asynchronously and can finish after the globe goes idle.
+export function drawPath(viewer: Cesium.CesiumWidget, positions: Cesium.Cartesian3[], color: Cesium.Color, width: number) {
+  const line = viewer.scene.primitives.add(new Cesium.Primitive({
+    geometryInstances: new Cesium.GeometryInstance({
+      geometry: new Cesium.PolylineGeometry({
+        positions, width, vertexFormat: Cesium.PolylineColorAppearance.VERTEX_FORMAT,
+      }),
+      attributes: { color: Cesium.ColorGeometryInstanceAttribute.fromColor(color) },
+    }),
+    appearance: new Cesium.PolylineColorAppearance({ translucent: false }),
+    asynchronous: false,
+    allowPicking: false,
+  }));
+  viewer.scene.requestRender();
+  return () => {
+    if (viewer.isDestroyed()) return;
+    viewer.scene.primitives.remove(line);
+    viewer.scene.requestRender();
+  };
+}
+
+// GeoJSON polygons may share color properties. Scale from the original style
+// so successive slider movements (including zero and reset) never compound.
+const originalColors = new WeakMap<Cesium.ConstantProperty, Cesium.Color>();
+
+function fade(property: Cesium.Property | undefined, opacity: number) {
+  if (!(property instanceof Cesium.ConstantProperty)) return;
+  let original = originalColors.get(property);
+  if (!original) {
+    const color = property.getValue();
+    if (!(color instanceof Cesium.Color)) return;
+    original = color;
+    originalColors.set(property, original);
+  }
+  property.setValue(original.withAlpha(original.alpha * opacity));
+}
+
+export function setOverlayOpacity(entities: readonly Cesium.Entity[], opacity: number) {
+  for (const { polygon, polyline, point, label } of entities) {
+    if (polygon) {
+      fade(polygon.outlineColor, opacity);
+      if (polygon.material instanceof Cesium.ColorMaterialProperty) fade(polygon.material.color, opacity);
+    }
+    if (polyline?.material instanceof Cesium.ColorMaterialProperty) fade(polyline.material.color, opacity);
+    if (point) {
+      fade(point.color, opacity);
+      fade(point.outlineColor, opacity);
+    }
+    if (label) {
+      fade(label.fillColor, opacity);
+      fade(label.outlineColor, opacity);
+    }
+  }
+}
+
 export interface CountryFeature {
   name: string;
   iso: string;
@@ -109,6 +165,9 @@ export function installLayers(viewer: Cesium.CesiumWidget,
             : '#38bdf8';
 
     const maxDist = place.tier === 1 ? 35000000 : place.tier === 2 ? 9500000 : 3500000;
+    // Keep the markers pickable, but reveal dense regional names as we zoom in.
+    const labelDistance = isMountain ? (place.id === 'everest' ? 4500000 : 1400000)
+      : isIndia && place.id !== 'mumbai' && place.id !== 'delhi' ? 2200000 : maxDist;
 
     const ent = viewer.entities.add({
       id: `place-${place.id}`,
@@ -132,7 +191,7 @@ export function installLayers(viewer: Cesium.CesiumWidget,
         style: Cesium.LabelStyle.FILL_AND_OUTLINE,
         verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
         pixelOffset: new Cesium.Cartesian2(0, isOcean ? 0 : -10),
-        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
+        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, Math.min(maxDist, labelDistance)),
       },
       properties: { placeId: place.id },
     });
