@@ -1,12 +1,11 @@
 import { loadModule } from '@/components/layout/Recovery';
-import React, { Suspense, useRef, useState, useEffect } from 'react';
+import React, { Suspense, lazy, useRef, useState, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { Bookmark, Sparkles, Map as MapIcon, Globe } from 'lucide-react';
 import { LoadingScreen } from '@/components/layout/LoadingScreen';
 
-const EarthMapExplorer = loadModule(() => import('@/components/earth/EarthMapExplorer'));
+const EarthMapExplorer = loadModule(() => import('@/components/earth/EarthMapExplorer'), 'Loading CesiumJS 3D Earth Map…');
 import type { LightingMode } from '@/components/three/PlanetMesh';
-const PlanetDetails = loadModule(() => import('./PlanetDetails'));
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { SOLAR_SYSTEM_DATA, getBodyById } from '@/data/planets';
@@ -14,6 +13,8 @@ import { useExplorerStore } from '@/store/useExplorerStore';
 import { useProgressStore } from '@/store/useProgressStore';
 
 export default function PlanetExplorerPage() {
+  // New lazy wrapper on route remount so Retry can recover a failed download.
+  const [PlanetDetails] = useState(() => lazy(() => import('./PlanetDetails')));
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const bodyParam = params.get('body') || 'earth';

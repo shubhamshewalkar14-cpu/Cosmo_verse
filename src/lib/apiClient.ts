@@ -34,7 +34,7 @@ export async function fetchNeoData(signal?: AbortSignal): Promise<{ items: NeoRe
   try {
     const data = await request<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'OFFLINE'; source: string }>(
       `/api/nasa/neo`,
-      {},
+      { signal },
       4500
     );
     if (Array.isArray(data.items) && data.items.length > 0) {

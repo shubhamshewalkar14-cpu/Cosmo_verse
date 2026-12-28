@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { useNavigation } from '@/store/useNavigation';
+import { MAP_PATH } from '@/components/layout/Sidebar';
 import { useBackend } from '@/lib/backend';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -33,6 +36,7 @@ import { useExplorerStore } from '@/store/useExplorerStore';
 import { useProgressStore } from '@/store/useProgressStore';
 
 export default function MissionControlPage() {
+  const dismissed = useNavigation(s => s.dismissed);
   const recovery = useBackend(s => s.recovery);
   const navigate = useNavigate();
   const [missingImage, setMissingImage] = useState('');
@@ -82,6 +86,18 @@ export default function MissionControlPage() {
           </Button>
         }
       />
+
+      {!dismissed && <section aria-label="Start Your Journey" className="rounded-lg border border-sky-400/20 bg-sky-950/30 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display font-semibold">Start Your Journey</h2>
+          <button className="focus-ring text-xs text-slate-400 hover:text-white" onClick={useNavigation.getState().dismiss}>Dismiss</button>
+        </div>
+        <ol className="mt-2 flex flex-wrap gap-x-8 gap-y-2 text-sm text-sky-200 [&_a:hover]:underline">
+          <li>01 · <Link to="/solar-system">Explore the Solar System</Link></li>
+          <li>02 · <Link to="/planets?body=earth">Visit Earth</Link> → <Link to={MAP_PATH}>Open Earth Map</Link></li>
+          <li>03 · <Link to="/exoplanets">Discover an exoplanet</Link> or <Link to="/black-hole">visit a black hole</Link></li>
+        </ol>
+      </section>}
 
       {/* Quick Launch & Telemetry */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">

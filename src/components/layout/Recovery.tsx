@@ -1,15 +1,15 @@
-import { Component, lazy, Suspense, type ReactNode, type ComponentType } from 'react';
+import { Component, useState, lazy, Suspense, type ReactNode, type ComponentType } from 'react';
 import { Link } from 'react-router-dom';
 import { LoadingScreen } from './LoadingScreen';
 
 // React.lazy caches rejected imports. Discard the failed wrapper before a manual retry.
-export function loadModule(load: () => Promise<{default: ComponentType}>) {
-  const create = () => lazy(async () => {
-    try { return await load(); }
-    catch (error) { Module = create(); throw error; }
-  });
-  let Module = create();
-  return function Deferred() { return <Module />; };
+export function loadModule(load: () => Promise<{default: ComponentType}>, label = "Loading module…") {
+  return function Deferred() {
+    // Keep the lazy instance above its Suspense boundary. Recreate only on
+    // remount, never during React's render retries of the same failed import.
+    const [Module] = useState(() => lazy(load));
+    return <Suspense fallback={<LoadingScreen label={label} />}><Module /></Suspense>;
+  };
 }
 
 export function Recovery({message, retry}: {message: string; retry: () => void}) {

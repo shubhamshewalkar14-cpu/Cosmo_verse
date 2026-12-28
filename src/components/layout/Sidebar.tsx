@@ -1,5 +1,6 @@
-import React from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { useNavigation } from '@/store/useNavigation';
+import { Star, ChevronDown, Earth } from 'lucide-react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard,
   Orbit,
@@ -32,25 +33,74 @@ export const NAV_ITEMS = [
   { path: '/solar-system', label: 'Solar System', icon: Orbit },
   { path: '/planets', label: 'Planet Explorer', icon: Globe },
   { path: '/galaxy', label: 'Galaxy Explorer', icon: Sparkles },
-  { path: '/black-hole', label: 'Black Hole Sim', icon: CircleDot },
+  { path: '/black-hole', label: 'Black Hole Simulator', icon: CircleDot },
   { path: '/satellites', label: 'Satellite Tracker', icon: Satellite },
   { path: '/gravity-sandbox', label: 'Gravity Sandbox', icon: Atom },
   { path: '/missions', label: 'Space Missions', icon: Rocket },
   { path: '/events', label: 'Cosmic Events', icon: Calendar },
   { path: '/exoplanets', label: 'Exoplanets', icon: Telescope },
   { path: '/stellar-evolution', label: 'Stellar Evolution', icon: Flame },
-  { path: '/eclipses', label: 'Eclipse Sim', icon: SunMoon },
+  { path: '/eclipses', label: 'Eclipse Simulator', icon: SunMoon },
   { path: '/surface', label: 'Surface Explorer', icon: Mountain },
-  { path: '/assistant', label: 'AI Assistant', icon: Bot },
+  { path: '/assistant', label: 'Cosmo AI Assistant', icon: Bot },
   { path: '/encyclopedia', label: 'Encyclopedia', icon: BookOpen },
   { path: '/settings', label: 'Settings', icon: Settings },
 ] as const;
+
+export const MAP_PATH = '/planets?body=earth&mode=map';
+export const destinations = [...NAV_ITEMS, {path:MAP_PATH, label:'Earth Map', icon:Earth}];
+
+export function currentPath({pathname, search}: {pathname:string; search:string}) {
+  const params = new URLSearchParams(search);
+  return pathname === '/planets' && (params.get('body') || 'earth') === 'earth' && params.get('mode') === 'map'
+    ? MAP_PATH : pathname;
+}
+
+const groups = {
+  Explore: ['/solar-system','/planets','/galaxy','/exoplanets','/surface'],
+  Simulate: ['/black-hole','/gravity-sandbox','/stellar-evolution','/eclipses'],
+  'Live Data': ['/satellites','/events',MAP_PATH],
+  Learn: ['/missions','/encyclopedia','/assistant'],
+};
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const collapsed = useSettingsStore((s) => !onNavigate && s.sidebarCollapsed);
   const updateSetting = useSettingsStore((s) => s.updateSetting);
   const unlockedCount = useProgressStore((s) => s.unlockedAchievements.length);
-  const location = useLocation();
+  const path = currentPath(useLocation());
+  const {favorites, recent, folded, toggle} = useNavigation();
+
+  function row(url: string, shortcut?: string) {
+    const item = destinations.find(d => d.path === url);
+    if (!item) return null;
+    const active = path === url;
+    const saved = favorites.includes(url);
+    return <div key={url} className={cn('flex items-center rounded-md text-xs',
+      active ? 'bg-sky-500/15 text-sky-200 ring-1 ring-inset ring-sky-400/35' : 'text-slate-300 hover:bg-sky-500/10')}>
+      <Link to={url} onClick={onNavigate} title={item.label} aria-current={active ? 'page' : undefined}
+        aria-label={shortcut ? shortcut + ': ' + item.label : item.label}
+        className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-md px-2.5 py-2">
+        <item.icon className="h-4 w-4 shrink-0" />
+        {!collapsed && <span>{item.label}</span>}
+      </Link>
+      {!collapsed && !shortcut && url !== '/dashboard' && url !== '/settings' &&
+        <button className="focus-ring grid h-8 w-8 shrink-0 place-items-center rounded hover:text-amber-300 max-lg:h-11 max-lg:w-11"
+          aria-label={'Favorite ' + item.label} aria-pressed={saved} onClick={() => toggle('favorites',url)}>
+          <Star className={cn('h-3.5 w-3.5', saved ? 'fill-amber-300 text-amber-300' : 'text-slate-500')} />
+        </button>}
+    </div>;
+  }
+  function group(label:string, urls:string[], shortcut=false) {
+    if (!urls.length || (shortcut && collapsed)) return null;
+    const expanded = collapsed || !folded.includes(label);
+    return <section key={label} className="mt-2">
+      {!collapsed && <button type="button" aria-expanded={expanded} onClick={() => toggle('folded',label)}
+        className="hud-label focus-ring flex w-full items-center justify-between rounded px-2 py-2 max-lg:min-h-11">
+        {label}<ChevronDown className={cn('h-3 w-3', !expanded && '-rotate-90')} />
+      </button>}
+      {expanded && urls.map(url => row(url, shortcut ? label : undefined))}
+    </section>;
+  }
 
   return (
     <aside
@@ -61,11 +111,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       )}
     >
       {/* Brand header */}
-      <div className="flex h-14 items-center justify-between border-b border-sky-400/12 px-3">
+      <div className="flex h-14 items-center justify-between border-b border-sky-400/12 px-1">
         <NavLink
           to="/"
           onClick={onNavigate}
-          className="flex items-center gap-2.5 overflow-hidden focus-ring rounded"
+          className="flex items-center gap-2.5 overflow-hidden lg:shrink-0 focus-ring rounded"
           title="CosmoVerse Home"
         >
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-sky-400/30 bg-sky-500/10">
@@ -94,31 +144,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       {/* Nav links */}
       <nav className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = location.pathname === item.path;
-          return (
-            <NavLink
-              key={item.path}
-              to={item.path}
-              onClick={onNavigate}
-              title={item.label}
-              className={cn(
-                'group flex items-center gap-3 rounded-md px-2.5 py-2 text-xs font-medium transition-all focus-ring',
-                active
-                  ? 'bg-sky-500/15 text-sky-200 border border-sky-400/30 shadow-glow-sm'
-                  : 'text-slate-400 border border-transparent hover:bg-sky-500/8 hover:text-slate-100'
-              )}
-            >
-              <Icon className={cn('h-4 w-4 shrink-0', active ? 'text-sky-300' : 'text-slate-400 group-hover:text-sky-300')} />
-              {!collapsed && <span className="truncate">{item.label}</span>}
-            </NavLink>
-          );
-        })}
+        {row('/dashboard')}
+        {group('Favorites', favorites, true)}
+        {Object.entries(groups).map(([label, urls]) => group(label, urls))}
+        {group('Recent', recent.filter(url => url !== path).slice(0,3), true)}
       </nav>
 
       {/* Footer status */}
       <div className="border-t border-sky-400/12 p-2.5 space-y-2">
+        {row('/settings')}
         {!collapsed && (
           <NavLink
             to="/encyclopedia?tab=achievements"

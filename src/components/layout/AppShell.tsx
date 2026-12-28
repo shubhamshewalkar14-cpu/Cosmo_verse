@@ -1,8 +1,9 @@
+import { useNavigation } from '@/store/useNavigation';
 import { RouteView } from './Recovery';
 import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Menu, X, Maximize2, Minimize2, Wifi, WifiOff } from 'lucide-react';
-import { Sidebar, NAV_ITEMS } from '@/components/layout/Sidebar';
+import { Sidebar, currentPath, destinations } from '@/components/layout/Sidebar';
 import { CommandPalette } from '@/components/layout/CommandPalette';
 import { FpsMonitor } from '@/components/shared/FpsMonitor';
 import { useSettingsStore } from '@/store/useSettingsStore';
@@ -24,7 +25,11 @@ export function AppShell() {
   const recordModuleVisit = useProgressStore((s) => s.recordModuleVisit);
   const contextLabel = useExplorerStore((s) => s.contextLabel);
 
-  const currentNav = NAV_ITEMS.find((n) => n.path === location.pathname);
+  const path = currentPath(location);
+  const currentNav = destinations.find(n => n.path === path);
+  useEffect(() => {
+    if (path !== '/dashboard' && path !== '/settings') useNavigation.getState().remember('recent', path);
+  }, [path]);
 
   useEffect(() => {
     drawer.current?.close();
@@ -94,7 +99,6 @@ export function AppShell() {
       </dialog>
 
       {/* Main Column */}
-      <CommandPalette />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Top HUD Bar */}
         <header className="flex h-12 shrink-0 items-center justify-between border-b border-sky-400/12 bg-[#050912]/90 px-3 md:px-4 backdrop-blur-md">
@@ -118,11 +122,9 @@ export function AppShell() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             <FpsMonitor enabled={showFpsMonitor} />
-            <span className="hidden xl:inline-flex items-center rounded border border-sky-400/15 bg-slate-900/70 px-2 py-0.5 font-mono text-[10px] text-slate-400">
-              Ctrl+K
-            </span>
+            <CommandPalette />
             <button
               type="button"
               onClick={() => void retryBackend()}

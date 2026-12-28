@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import { Info, Tag, Compass, Camera, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
@@ -11,7 +12,9 @@ import { useProgressStore } from '@/store/useProgressStore';
 import { useExplorerStore } from '@/store/useExplorerStore';
 
 export default function GalaxyExplorerPage() {
-  const [selectedId, setSelectedId] = useState('milky-way');
+  const [params, setParams] = useSearchParams();
+  const selectedId = params.get('id') ?? 'milky-way';
+  const setSelectedId = (id:string) => setParams({id});
   const [density, setDensity] = useState(1);
   const [rotSpeed, setRotSpeed] = useState(1);
   const [showMarker, setShowMarker] = useState(true);
