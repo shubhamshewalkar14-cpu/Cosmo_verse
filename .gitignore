@@ -1,9 +1,10 @@
 # Dependencies
 node_modules/
 backend/.venv/
-backend/__pycache__/
-backend/**/__pycache__/
-*.pyc
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
 
 # Builds & generated caches
 dist/
@@ -18,7 +19,15 @@ backend/app/data/exoplanets_cache.json
 .env
 .env.local
 backend/.env
-backend/*.db
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite*-journal
+.vercel/
+*.tmp
 .pytest_cache/
 
 # OS / Editor
@@ -26,3 +35,13 @@ backend/*.db
 Thumbs.db
 .vscode/
 .idea/
+.baseline/
+playwright-report/
+test-results/
+.env.*
+!.env.example
+
+# Local captures
+*.webm
+*.recording.mp4
+recordings/

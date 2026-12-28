@@ -2,6 +2,7 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from app.config import Settings
 from app.main import app
 
 
@@ -9,6 +10,16 @@ from app.main import app
 def client():
     with TestClient(app) as c:
         yield c
+
+
+def test_local_origins_and_explicit_override(monkeypatch):
+    monkeypatch.delenv("CORS_ORIGINS", raising=False)
+    assert set(Settings(_env_file=None).cors_origin_list) == {
+        f"http://{host}:{port}"
+        for host in ("localhost", "127.0.0.1") for port in (5173, 4173)
+    }
+    monkeypatch.setenv("CORS_ORIGINS", "https://example.org")
+    assert Settings(_env_file=None).cors_origin_list == ["https://example.org"]
 
 
 def test_health_endpoint(client):

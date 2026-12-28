@@ -14,7 +14,7 @@ try:
     engine = create_engine(settings.database_url, connect_args=connect_args, pool_pre_ping=True)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 except Exception as exc:
-    logger.warning("Primary database unavailable (%s); falling back to local SQLite.", exc)
+    logger.warning("Primary database unavailable (%s); falling back to local SQLite.", type(exc).__name__)
     engine = create_engine("sqlite:///./cosmoverse.db", connect_args={"check_same_thread": False})
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
@@ -41,4 +41,4 @@ def init_db() -> None:
         from app import models  # noqa: F401
         Base.metadata.create_all(bind=engine)
     except Exception as exc:
-        logger.warning("Database initialization skipped: %s", exc)
+        logger.warning("Database initialization skipped: %s", type(exc).__name__)

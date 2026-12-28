@@ -30,11 +30,13 @@ async def generate_chat_reply(message: str, context: str, history: List[ChatHist
             f"Current exploration context: {context or 'General Universe'}\n"
             f"{formatted_history}\nUSER: {message}"
         )
-        response = model.generate_content(prompt)
+        response = await model.generate_content_async(
+            prompt, request_options={"timeout": 12, "retry": None}
+        )
         text = getattr(response, "text", "").strip()
         if text:
             return text, "gemini"
     except Exception as exc:
-        logger.warning("Gemini API call failed, falling back offline: %s", exc)
+        logger.warning("Gemini API call failed, falling back offline: %s", type(exc).__name__)
 
     return offline_assistant_reply(message, context), "offline-knowledge"

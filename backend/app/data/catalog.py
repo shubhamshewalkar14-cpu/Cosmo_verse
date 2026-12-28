@@ -32,7 +32,7 @@ EVENTS = [
     {"id": "quadrantids", "title": "Quadrantids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Jan 3–4", "provenance": "HISTORICAL"},
     {"id": "perseids", "title": "Perseids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Aug 12–13", "provenance": "HISTORICAL"},
     {"id": "geminids", "title": "Geminids Meteor Shower", "category": "meteor-shower", "dateLabel": "Annual Peak: Dec 13–14", "provenance": "HISTORICAL"},
-    {"id": "apophis-2029", "title": "Asteroid 99942 Apophis Earth Flyby", "category": "neo", "dateLabel": "April 13, 2029 (JPL Tracked)", "provenance": "CACHED"},
+    {"id": "apophis-2029", "title": "Asteroid 99942 Apophis Earth Flyby", "category": "neo", "dateLabel": "April 13, 2029 (JPL Tracked)", "provenance": "ESTIMATE"},
 ]
 
 FALLBACK_SATELLITES = [
@@ -44,10 +44,10 @@ FALLBACK_SATELLITES = [
         "operator": "International",
         "tleLine1": "1 25544U 98067A   25015.51234567  .00016717  00000-0  30152-3 0  9995",
         "tleLine2": "2 25544  51.6416 142.3456 0006789 215.1234 144.9876 15.49812345491234",
-        "epochIso": "2025-01-15T12:17:46Z",
+        "epochIso": "2025-01-15T12:17:46.665888Z",
         "description": "Low Earth orbit research station.",
-        "provenance": "CACHED",
-        "source": "CelesTrak Reference Snapshot",
+        "provenance": "OFFLINE",
+        "source": "Bundled demonstration elements",
     },
     {
         "id": "hubble",
@@ -59,8 +59,8 @@ FALLBACK_SATELLITES = [
         "tleLine2": "2 20580  28.4698  82.1234 0002850 112.4567 247.7890 15.09234567890123",
         "epochIso": "2025-01-15T09:50:24Z",
         "description": "Optical/UV space observatory.",
-        "provenance": "CACHED",
-        "source": "CelesTrak Reference Snapshot",
+        "provenance": "OFFLINE",
+        "source": "Bundled demonstration elements",
     },
 ]
 
@@ -73,7 +73,7 @@ FALLBACK_NEO = [
         "missDistanceKm": 31600,
         "closeApproachDate": "2029-04-13",
         "isPotentiallyHazardous": False,
-        "provenance": "CACHED",
+        "provenance": "ESTIMATE",
         "source": "NASA JPL CNEOS Reference",
     }
 ]

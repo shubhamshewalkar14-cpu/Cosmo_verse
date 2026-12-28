@@ -1,3 +1,7 @@
+import { Link } from 'react-router-dom';
+import { useNavigation } from '@/store/useNavigation';
+import { MAP_PATH } from '@/components/layout/Sidebar';
+import { useBackend } from '@/lib/backend';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -32,9 +36,12 @@ import { useExplorerStore } from '@/store/useExplorerStore';
 import { useProgressStore } from '@/store/useProgressStore';
 
 export default function MissionControlPage() {
+  const dismissed = useNavigation(s => s.dismissed);
+  const recovery = useBackend(s => s.recovery);
   const navigate = useNavigate();
+  const [missingImage, setMissingImage] = useState('');
   const [apod, setApod] = useState<ApodResponse | null>(null);
-  const [neo, setNeo] = useState<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL'; source: string }>({
+  const [neo, setNeo] = useState<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL' | 'OFFLINE'; source: string }>({
     items: [],
     provenance: 'HISTORICAL',
     source: 'Loading...',
@@ -46,10 +53,13 @@ export default function MissionControlPage() {
   const unlockedAchievements = useProgressStore((s) => s.unlockedAchievements);
 
   useEffect(() => {
-    fetchApod().then(setApod);
-    fetchNeoData().then(setNeo);
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetchApod(signal).then(value => !signal.aborted && setApod(value));
+    fetchNeoData(signal).then(value => !signal.aborted && setNeo(value));
     fetchSpaceNews().then(setNews);
-  }, []);
+    return () => controller.abort();
+  }, [recovery]);
 
   const featuredPlanet = SOLAR_SYSTEM_DATA.find((b) => b.id === 'saturn')!;
   const featuredMissions = SPACE_MISSIONS.filter((m) => ['chandrayaan-3', 'jwst', 'aditya-l1'].includes(m.id));
@@ -76,6 +86,18 @@ export default function MissionControlPage() {
           </Button>
         }
       />
+
+      {!dismissed && <section aria-label="Start Your Journey" className="rounded-lg border border-sky-400/20 bg-sky-950/30 px-4 py-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-display font-semibold">Start Your Journey</h2>
+          <button className="focus-ring text-xs text-slate-400 hover:text-white" onClick={useNavigation.getState().dismiss}>Dismiss</button>
+        </div>
+        <ol className="mt-2 flex flex-wrap gap-x-8 gap-y-2 text-sm text-sky-200 [&_a:hover]:underline">
+          <li>01 · <Link to="/solar-system">Explore the Solar System</Link></li>
+          <li>02 · <Link to="/planets?body=earth">Visit Earth</Link> → <Link to={MAP_PATH}>Open Earth Map</Link></li>
+          <li>03 · <Link to="/exoplanets">Discover an exoplanet</Link> or <Link to="/black-hole">visit a black hole</Link></li>
+        </ol>
+      </section>}
 
       {/* Quick Launch & Telemetry */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -142,7 +164,11 @@ export default function MissionControlPage() {
             {apod?.url && apod.media_type === 'image' ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
                 <div className="md:col-span-2 overflow-hidden rounded-md border border-sky-400/20 bg-black">
-                  <img src={apod.url} alt={apod.title} className="h-48 w-full object-cover md:h-full" />
+                  {missingImage === apod.url ? (
+                    <button className="p-5 text-sm text-sky-300" onClick={() => setMissingImage('')}>
+                      Image unavailable · Retry
+                    </button>
+                  ) : <img src={apod.url} alt={apod.title} onError={() => setMissingImage(apod.url)} className="h-48 w-full object-cover md:h-full" />}
                 </div>
                 <div className="md:col-span-3 flex flex-col justify-between">
                   <div>
@@ -223,7 +249,7 @@ export default function MissionControlPage() {
               <CardTitle>Near-Earth Objects (NEO)</CardTitle>
               <p className="mt-0.5 font-mono text-[10px] text-slate-500">{neo.source}</p>
             </div>
-            <DataBadge provenance={neo.provenance} />
+            {neo.items.length > 0 && <DataBadge provenance={neo.provenance} />}
           </CardHeader>
           <CardContent className="space-y-2">
             {neo.items.slice(0, 4).map((item) => (

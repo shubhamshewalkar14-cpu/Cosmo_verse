@@ -19,4 +19,7 @@ for (const dir of dirs) {
     fs.cpSync(from, to, { recursive: true, force: true });
   }
 }
+for (const notice of ['LICENSE.md', 'ThirdParty.json', 'ThirdParty.extra.json']) {
+  fs.copyFileSync(path.join(root, 'node_modules', 'cesium', notice), path.join(dstBase, notice));
+}
 console.log('[copy-cesium] Copied Cesium static assets to public/cesium/');

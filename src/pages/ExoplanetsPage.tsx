@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useBackend } from '@/lib/backend';
+import React, { useRef, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OrbitControls } from '@react-three/drei';
 import {
@@ -55,6 +56,7 @@ function PlanetThumbnail({ planet }: { planet: ExoplanetRecord }) {
 }
 
 export default function ExoplanetsPage() {
+  const recovery = useBackend(s => s.recovery);
   const navigate = useNavigate();
   const setContextLabel = useExplorerStore((s) => s.setContextLabel);
 
@@ -77,8 +79,8 @@ export default function ExoplanetsPage() {
     page: 1,
     limit: 18,
     last_synced: 'Loading...',
-    provenance: 'CACHED',
-    source: 'Connecting to NASA Exoplanet Archive...',
+    provenance: 'OFFLINE',
+    source: 'Bundled reference · checking archive…',
     methods: ['Radial Velocity', 'Transit'],
     classes: ['Gas Giant', 'Hot Jupiter', 'Rocky', 'Sub-Neptune', 'Super-Earth'],
     items: OFFLINE_EXOPLANETS,
@@ -94,7 +96,10 @@ export default function ExoplanetsPage() {
     return () => window.clearTimeout(t);
   }, [search]);
 
+  const pending = useRef<AbortController>();
   const loadCatalog = useCallback(async () => {
+    pending.current?.abort();
+    const controller = pending.current = new AbortController();
     setLoading(true);
     try {
       const res = await fetchExoplanets({
@@ -105,16 +110,17 @@ export default function ExoplanetsPage() {
         planetClass,
         sortBy,
         sortDir,
-      });
-      setData(res);
+      }, controller.signal);
+      if (!controller.signal.aborted) setData(res);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [page, debouncedSearch, method, planetClass, sortBy, sortDir]);
 
   useEffect(() => {
     loadCatalog();
-  }, [loadCatalog]);
+    return () => pending.current?.abort();
+  }, [loadCatalog, recovery]);
 
   useEffect(() => {
     setContextLabel(`${selected.pl_name} (Exoplanet)`);
@@ -149,9 +155,9 @@ export default function ExoplanetsPage() {
     <div className="mx-auto max-w-7xl space-y-4">
       <PageHeader
         title="Exoplanet Explorer"
-        subtitle="Live catalog integrated with the NASA Exoplanet Archive TAP API (pscomppars). Missing measurements are strictly displayed as Not Available."
+        subtitle="Catalog integrated with the NASA Exoplanet Archive TAP API (pscomppars). Missing measurements are strictly displayed as Not Available."
         provenance={data.provenance}
-        source={`${data.source} · Total Confirmed: ${data.total_confirmed.toLocaleString()} · Loaded: ${data.loaded_count.toLocaleString()} · Last Sync: ${
+        source={`${data.source} · ${data.provenance === 'OFFLINE' ? 'Reference subset' : 'Total Confirmed'}: ${data.total_confirmed.toLocaleString()} · Loaded: ${data.loaded_count.toLocaleString()} · Last Sync: ${
           data.last_synced && data.last_synced.includes('T')
             ? new Date(data.last_synced).toLocaleString()
             : data.last_synced || 'Unknown'

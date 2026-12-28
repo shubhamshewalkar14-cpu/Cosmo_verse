@@ -1,5 +1,6 @@
-import type { ApodResponse, BackendHealth, ChatMessage } from '@/types/api';
+import type { ApodResponse, ChatMessage } from '@/types/api';
 import type { NeoRecord, SpaceNewsItem } from '@/types/astronomy';
+import { tleEpochMs } from '@/lib/tle';
 import type { SatelliteRecord } from '@/types/satellite';
 import { BUNDLED_NEO_RECORDS, BUNDLED_NEWS_ITEMS } from '@/data/events';
 import { BUNDLED_SATELLITES } from '@/data/satellites';
@@ -8,48 +9,12 @@ import { BLACK_HOLE_PRESETS } from '@/data/blackHoles';
 import { SPACE_MISSIONS } from '@/data/missions';
 import { GALAXIES_DATA } from '@/data/galaxies';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+import { request } from './backend';
+export { checkBackendHealth } from './backend';
 
-async function fetchWithTimeout<T>(url: string, options: RequestInit = {}, timeoutMs = 3500): Promise<T> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+export async function fetchApod(signal?: AbortSignal): Promise<ApodResponse> {
   try {
-    const res = await fetch(url, { ...options, signal: controller.signal });
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
-    }
-    return (await res.json()) as T;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-export async function checkBackendHealth(): Promise<BackendHealth> {
-  try {
-    const data = await fetchWithTimeout<{
-      status: string;
-      service: string;
-      gemini_configured: boolean;
-      nasa_configured: boolean;
-      database_connected: boolean;
-      timestamp: string;
-    }>(`${API_BASE}/api/health`, {}, 2000);
-    return {
-      status: 'ok',
-      service: data.service,
-      geminiConfigured: data.gemini_configured,
-      nasaConfigured: data.nasa_configured,
-      databaseConnected: data.database_connected,
-      timestamp: data.timestamp,
-    };
-  } catch {
-    return { status: 'offline' };
-  }
-}
-
-export async function fetchApod(): Promise<ApodResponse> {
-  try {
-    return await fetchWithTimeout<ApodResponse>(`${API_BASE}/api/nasa/apod`, {}, 4500);
+    return await request<ApodResponse>(`/api/nasa/apod`, { signal }, 4500);
   } catch {
     return {
       title: 'Offline Mode – NASA APOD Unavailable',
@@ -58,18 +23,18 @@ export async function fetchApod(): Promise<ApodResponse> {
       date: 'Offline Reference',
       url: '',
       media_type: 'image',
-      provenance: 'CACHED',
+      provenance: 'OFFLINE',
       source: 'Offline Fallback (No external image fabricated)',
       fetched_at: new Date().toISOString(),
     };
   }
 }
 
-export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL'; source: string }> {
+export async function fetchNeoData(signal?: AbortSignal): Promise<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL' | 'OFFLINE'; source: string }> {
   try {
-    const data = await fetchWithTimeout<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }>(
-      `${API_BASE}/api/nasa/neo`,
-      {},
+    const data = await request<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'OFFLINE'; source: string }>(
+      `/api/nasa/neo`,
+      { signal },
       4500
     );
     if (Array.isArray(data.items) && data.items.length > 0) {
@@ -79,30 +44,30 @@ export async function fetchNeoData(): Promise<{ items: NeoRecord[]; provenance: 
   } catch {
     return {
       items: BUNDLED_NEO_RECORDS,
-      provenance: 'HISTORICAL',
+      provenance: 'OFFLINE',
       source: 'Bundled NASA/JPL CNEOS Reference (Offline)',
     };
   }
 }
 
-export async function fetchSatellites(): Promise<{ items: SatelliteRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }> {
+interface SatelliteFeed {
+  items: SatelliteRecord[];
+  provenance: 'LIVE' | 'CACHED' | 'OFFLINE';
+  source: string;
+}
+
+export async function fetchSatellites(signal?: AbortSignal): Promise<SatelliteFeed> {
   try {
-    const data = await fetchWithTimeout<{ items: SatelliteRecord[]; provenance: 'LIVE' | 'CACHED'; source: string }>(
-      `${API_BASE}/api/satellites`,
-      {},
-      4500
-    );
-    if (Array.isArray(data.items) && data.items.length > 0) {
-      return data;
-    }
-    throw new Error('Empty satellite response');
+    const data = await request<SatelliteFeed>(`/api/satellites`, { signal }, 4500);
+    if (!['LIVE', 'CACHED'].includes(data.provenance)) throw new Error('No remote data');
+    const items = data.items.filter(s => s.id && s.name && s.noradId &&
+      s.tleLine2.startsWith('2 ') && Number.isFinite(tleEpochMs(s.tleLine1)))
+      .map(s => ({ ...s, epochIso: new Date(tleEpochMs(s.tleLine1)).toISOString() }));
+    if (items.length) return { ...data, items };
   } catch {
-    return {
-      items: BUNDLED_SATELLITES,
-      provenance: 'CACHED',
-      source: 'Bundled CelesTrak Reference TLE Snapshot (Offline)',
-    };
+    // Prefer the full local catalog when the service has no usable elements.
   }
+  return { items: BUNDLED_SATELLITES, provenance: 'OFFLINE', source: 'Bundled demonstration elements' };
 }
 
 export async function fetchSpaceNews(): Promise<SpaceNewsItem[]> {
@@ -178,8 +143,8 @@ export async function sendAssistantMessage(
   contextLabel?: string
 ): Promise<{ reply: string; source: 'gemini' | 'offline-knowledge' }> {
   try {
-    const data = await fetchWithTimeout<{ reply: string; source: 'gemini' | 'offline-knowledge' }>(
-      `${API_BASE}/api/assistant/chat`,
+    const data = await request<{ reply: string; source: 'gemini' | 'offline-knowledge' }>(
+      `/api/assistant/chat`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

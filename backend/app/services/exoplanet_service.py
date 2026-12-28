@@ -1,5 +1,6 @@
 """NASA Exoplanet Archive TAP API integration (pscomppars) with caching, filtering, and verified offline fallback."""
 
+import asyncio
 from datetime import datetime, timezone
 import json
 import logging
@@ -13,6 +14,9 @@ logger = logging.getLogger("cosmoverse.exoplanets")
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "exoplanets_cache.json"
 CACHE_TTL_SECONDS = 6 * 3600  # 6 hours
+# Bound both TAP calls together, below the browser's 16 s / 30 s deadlines.
+CATALOG_FETCH_SECONDS = 9
+MANUAL_SYNC_SECONDS = 25
 
 TAP_COUNT_QUERY = "select count(*) as total from pscomppars"
 # Fetch curated rich set (most famous + recent + diverse multi-planet systems) up to 2500 rows for snappy search/filtering
@@ -118,6 +122,8 @@ class ExoplanetCatalogStore:
         self.provenance: str = "CACHED"
         self.source: str = "Verified Local NASA Fallback"
         self._loaded_at: float = 0.0
+        self._syncing = False
+        self._last_attempt: float = 0.0
         self._load_disk_or_fallback()
 
     def _load_disk_or_fallback(self) -> None:
@@ -136,7 +142,7 @@ class ExoplanetCatalogStore:
         self.items = [_normalize_row(r) for r in VERIFIED_FALLBACK_ROWS]
         self.total_confirmed = len(self.items)
         self.last_synced = "Verified Offline Snapshot"
-        self.provenance = "CACHED"
+        self.provenance = "OFFLINE"
         self.source = "Verified Offline NASA Reference Subset"
 
     async def sync_from_nasa(self, force: bool = False) -> Dict[str, Any]:
@@ -144,8 +150,15 @@ class ExoplanetCatalogStore:
         if not force and self._loaded_at and (now_ts - self._loaded_at) < CACHE_TTL_SECONDS and self.provenance == "LIVE":
             return self.meta()
 
+        # Even forced public refreshes share a process-wide cooldown. Keep
+        # serving the current snapshot during an upstream outage or slow sync.
+        if self._syncing or now_ts - self._last_attempt < 60:
+            return self.meta()
+        self._syncing = True
+        self._last_attempt = now_ts
         try:
-            async with httpx.AsyncClient(timeout=18.0) as client:
+            budget = MANUAL_SYNC_SECONDS if force else CATALOG_FETCH_SECONDS
+            async with asyncio.timeout(budget), httpx.AsyncClient(timeout=18.0) as client:
                 count_res = await client.get(TAP_URL, params={"query": TAP_COUNT_QUERY, "format": "json"})
                 count_res.raise_for_status()
                 count_json = count_res.json()
@@ -190,18 +203,21 @@ class ExoplanetCatalogStore:
 
             logger.info("Synced %d exoplanets (total confirmed: %d) from NASA TAP API.", len(normalized), total)
         except Exception as exc:
-            logger.warning("NASA Exoplanet Archive sync failed: %s", exc)
+            logger.warning("NASA Exoplanet Archive sync failed: %s", type(exc).__name__)
+        finally:
+            self._syncing = False
 
         return self.meta()
 
     def meta(self) -> Dict[str, Any]:
         methods = sorted({i["discoverymethod"] for i in self.items if i.get("discoverymethod")})
         classes = sorted({i["planet_class"] for i in self.items if i.get("planet_class")})
+        expired = datetime.now(timezone.utc).timestamp() - self._loaded_at > CACHE_TTL_SECONDS
         return {
             "total_confirmed": self.total_confirmed,
             "loaded_count": len(self.items),
             "last_synced": self.last_synced,
-            "provenance": self.provenance,
+            "provenance": "CACHED" if self.provenance == "LIVE" and expired else self.provenance,
             "source": self.source,
             "methods": methods,
             "classes": classes,

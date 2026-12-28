@@ -11,6 +11,7 @@ export interface SatelliteRecord {
   tleLine1: string;
   tleLine2: string;
   epochIso: string;
+  downloadedAt?: string;
   description: string;
   provenance: DataProvenance;
   source: string;

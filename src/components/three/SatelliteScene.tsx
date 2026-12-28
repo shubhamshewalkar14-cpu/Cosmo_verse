@@ -1,4 +1,5 @@
 import React, { useMemo, useRef } from 'react';
+import { Vector3 } from 'three';
 import { useFrame } from '@react-three/fiber';
 import { OrbitControls, Line, Html } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
@@ -41,24 +42,25 @@ export function SatelliteScene({
   onSelect,
 }: SatelliteSceneProps) {
   const earth = getBodyById('earth');
+  const trackingTarget = useMemo(() => new Vector3(), []);
   const controlsRef = useRef<OrbitControlsImpl>(null);
   const cameraSensitivity = useSettingsStore((s) => s.cameraSensitivity);
 
   const selectedSat = satellites.find((s) => s.id === selectedId);
   const selectedTrack = useMemo(() => {
-    if (!selectedSat) return { orbit: [], ground: [] };
+    if (!selectedSat || (!showOrbits && !showGroundTrack)) return { orbit: [], ground: [] };
     return generateSatelliteTrack(selectedSat, epochDate, 108);
-  }, [selectedSat, Math.floor(epochDate.getTime() / 600000)]);
+  }, [selectedSat, showOrbits, showGroundTrack, Math.floor(epochDate.getTime() / 600000)]);
 
   useFrame((_, delta) => {
     if (trackSelected && controlsRef.current) {
       const pos = positions.find((p) => p.id === selectedId);
-      if (pos) {
-        controlsRef.current.target.lerp({ x: pos.x, y: pos.y, z: pos.z } as never, Math.min(1, delta * 3));
+      if (pos && !pos.error) {
+        controlsRef.current.target.lerp(trackingTarget.set(pos.x, pos.y, pos.z), Math.min(1, delta * 3));
         controlsRef.current.update();
       }
     } else if (controlsRef.current) {
-      controlsRef.current.target.lerp({ x: 0, y: 0, z: 0 } as never, Math.min(1, delta * 2.5));
+      controlsRef.current.target.lerp(trackingTarget.set(0, 0, 0), Math.min(1, delta * 2.5));
     }
   });
 
@@ -73,7 +75,7 @@ export function SatelliteScene({
       <PlanetMesh
         body={earth}
         radius={SCENE_EARTH_RADIUS}
-        rotationSpeed={0.08}
+        earthFixed
         sunPosition={[12, 6, 10]}
         lightingMode={lightingMode}
       />
@@ -101,7 +103,7 @@ export function SatelliteScene({
         />
       )}
 
-      {positions.map((pos) => {
+      {positions.filter((pos) => !pos.error).map((pos) => {
         const selected = pos.id === selectedId;
         const color = CATEGORY_COLOR[pos.category] || '#38bdf8';
         return (

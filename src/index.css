@@ -89,3 +89,127 @@
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Container queries also handle an expanded sidebar, split-screen and landscape. */
+.simulation-view { container: viewport / size; }
+.simulation-view > :first-child { isolation: isolate; }
+.simulation-hud, .simulation-sheet { display: contents; }
+.simulation-tabs { display: none; }
+.simulation-sheet > aside { max-height: calc(100% - 104px); overflow-y: auto; }
+.simulation-sheet > aside.top-3.bottom-3 { max-height: calc(100% - 24px); }
+.simulation-sheet > aside.bottom-20 { max-height: calc(100% - 188px); }
+.simulation-sheet > aside.top-3.right-3:not(.bottom-3, .bottom-16) { max-height: calc(100% - 100px); }
+.simulation-view canvas, .earth-map canvas { touch-action: none; }
+.earth-map { container: globe / size; }
+.map-location { overflow-wrap: anywhere; }
+.map-rail { bottom: 5rem; }
+@container viewport (width < 960px) or (height < 620px) {
+  .simulation-hud {
+    position: absolute;
+    z-index: 30;
+    inset: auto 8px max(8px, env(safe-area-inset-bottom));
+    margin-inline: auto;
+    max-width: 34rem;
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 6px;
+  }
+  .simulation-tabs { display: flex; }
+  .simulation-sheet { display: none; }
+  .simulation-sheet[data-open="true"] {
+    display: block;
+    max-height: min(58cqh, 480px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    border-radius: 10px;
+    background: #070d1bee;
+  }
+  .simulation-sheet > :is(aside, div, button) {
+    position: static;
+    transform: none;
+    width: 100%;
+    max-width: none;
+    max-height: none !important;
+  }
+  .simulation-sheet > aside { overflow: visible; }
+  .simulation-sheet > aside > .overflow-y-auto { flex: auto; }
+  .simulation-sheet button[aria-label^="Collapse"] { display: none; }
+  .simulation-hud :is(button, input:not([type=range])) { min-height: 44px; min-width: 44px; }
+  .simulation-hud input[type=range] { min-width: 0; }
+  .simulation-tabs button { font-size: 11px; }
+  .simulation-hud .glass-panel { flex-wrap: wrap; }
+}
+@container globe (width < 940px) {
+  .map-tools {
+    inset: 4.5rem 8px auto;
+    max-width: none;
+    justify-content: center;
+    gap: 4px;
+    border-radius: 6px;
+    background: #050912e8;
+    padding: 3px;
+  }
+  .map-tools > * { flex-shrink: 0; }
+  .map-tools button { padding-inline: 5px; }
+  .earth-map :is(button, input):not(.cesium-widget button) { min-height: 42px; min-width: 40px; }
+  .earth-map input[aria-label] { font-size: 16px; }
+  .map-rail { bottom: 6.5rem; max-height: calc(100% - 245px); overflow-y: auto; }
+  .map-rail > div { flex-shrink: 0; }
+  .map-location { bottom: 6rem; max-height: calc(100% - 240px); z-index: 25; }
+  .map-location > div:first-child { position: sticky; top: -14px; background: #070d1b; }
+  .map-rail button { display: grid; place-items: center; }
+}
+@container globe (width < 660px) {
+  .map-tools { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .map-tools > button:first-child, .map-tools > button:nth-child(2) { grid-column: span 2; }
+  .map-tools > button[aria-controls="map-opacity"] { font-size: 10px; }
+  .map-tools > button[aria-controls="map-opacity"] svg { display: none; }
+  .map-tools > button[aria-label="Solar System"] { position: absolute; right: 0; top: -52px; }
+  .map-tools > button[aria-label="Solar System"] span { display: none; }
+  .earth-map > .map-search { max-width: calc(100% - 68px); }
+  .map-tools .map-base, .map-tools .map-overlay { order: 1; }
+  .map-tools .map-base { grid-column: span 3; padding: 1px; font-size: 9px; }
+  .map-base button { flex: 1; padding-inline: 2px; }
+  .map-tools .map-overlay { padding-inline: 1px; }
+  .map-rail, .map-location { max-height: calc(100% - 286px); }
+}
+@media (max-width: 1023px), (pointer: coarse) {
+  header button, nav a, main:not(.simulation-main) button:not([role=switch], .cesium-widget button) {
+    min-height: 42px;
+  }
+  header button { min-width: 42px; flex-shrink: 0; }
+  main input[type=range] {
+    height: 40px;
+    background: linear-gradient(#334155, #334155) center / 100% 5px no-repeat;
+    touch-action: pan-y;
+  }
+  main input[type=range]::-webkit-slider-thumb { height: 22px; width: 22px; }
+  main input:not([type=range]), main textarea { font-size: 16px; }
+  main { overflow-wrap: anywhere; }
+}
+
+.map-instrument {
+  width: min(304px, calc(100% - 72px));
+  max-height: calc(100% - 168px);
+  overscroll-behavior: contain;
+}
+.map-instrument :is(select,button) {
+  background: #0c192b;
+  border: 1px solid #284059;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.map-instrument button[aria-pressed=true] { background: #134461; border-color: #38bdf8; }
+.map-instrument button:disabled { opacity: 0.5; }
+.map-instrument button:hover { border-color: #67e8f9; }
+@container globe (width < 940px) {
+  .map-instrument { bottom: 6.5rem; max-height: min(36%, calc(50% - 116px)); padding: 7px; }
+  .map-instrument > :not([hidden]) ~ :not([hidden]) { margin-top: 4px; }
+  .map-instrument :is(button,select) { padding-inline: 5px; min-height: 42px; font-size: 11px; }
+  .map-instrument button[aria-label^="Close"] { display: grid; place-items: center; }
+  .map-instrument > div { flex-wrap: wrap; }
+  .map-tools > button { white-space: nowrap; }
+}
+@container globe (width < 940px) and (height < 500px) {
+  .map-instrument { max-height: calc(100% - 250px); }
+}

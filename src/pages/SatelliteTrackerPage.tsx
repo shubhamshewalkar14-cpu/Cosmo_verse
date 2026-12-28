@@ -1,5 +1,7 @@
+import { useBackend } from '@/lib/backend';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Crosshair, AlertTriangle, Globe2, Orbit } from 'lucide-react';
+import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
 import { SpaceCanvas } from '@/components/three/SpaceCanvas';
 import { SatelliteScene } from '@/components/three/SatelliteScene';
 import type { LightingMode } from '@/components/three/PlanetMesh';
@@ -23,9 +25,10 @@ const CATEGORIES: Array<{ id: 'all' | SatelliteCategory; label: string }> = [
 ];
 
 export default function SatelliteTrackerPage() {
+  const recovery = useBackend(s => s.recovery);
   const [satellites, setSatellites] = useState<SatelliteRecord[]>(BUNDLED_SATELLITES);
-  const [provenance, setProvenance] = useState<'LIVE' | 'CACHED'>('CACHED');
-  const [sourceLabel, setSourceLabel] = useState('Bundled CelesTrak Reference TLE Snapshot');
+  const [provenance, setProvenance] = useState<'LIVE' | 'CACHED' | 'OFFLINE'>('OFFLINE');
+  const [sourceLabel, setSourceLabel] = useState('Bundled demonstration elements');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<'all' | SatelliteCategory>('all');
   const [selectedId, setSelectedId] = useState('iss');
@@ -37,12 +40,15 @@ export default function SatelliteTrackerPage() {
   const setContextLabel = useExplorerStore((s) => s.setContextLabel);
 
   useEffect(() => {
-    fetchSatellites().then((res) => {
+    const controller = new AbortController();
+    fetchSatellites(controller.signal).then((res) => {
+      if (controller.signal.aborted) return;
       setSatellites(res.items);
       setProvenance(res.provenance);
       setSourceLabel(res.source);
     });
-  }, []);
+    return () => controller.abort();
+  }, [recovery]);
 
   // Re-propagate positions once per second
   useEffect(() => {
@@ -64,23 +70,20 @@ export default function SatelliteTrackerPage() {
     [filtered, tickDate]
   );
 
-  const selectedSat = satellites.find((s) => s.id === selectedId) || satellites[0];
-  const selectedPos = useMemo(
-    () => propagateSatellite(selectedSat, tickDate),
-    [selectedSat, tickDate]
-  );
+  const selectedSat = filtered.find((s) => s.id === selectedId) || filtered[0] || satellites[0];
+  const selectedPos = positions.find(p => p.id === selectedSat.id) ?? propagateSatellite(selectedSat, tickDate);
 
   useEffect(() => {
     setContextLabel(selectedSat.name);
   }, [selectedSat.name, setContextLabel]);
 
   return (
-    <div className="relative h-full w-full overflow-hidden bg-void">
+    <div className="simulation-view relative h-full w-full overflow-hidden bg-void">
       <SpaceCanvas cameraPosition={[0, 2.2, 7.6]} fov={42} enableBloom={false}>
         <SatelliteScene
           satellites={filtered}
           positions={positions}
-          selectedId={selectedId}
+          selectedId={selectedSat.id}
           showOrbits={showOrbits}
           showGroundTrack={showGroundTrack}
           trackSelected={trackSelected}
@@ -90,8 +93,11 @@ export default function SatelliteTrackerPage() {
         />
       </SpaceCanvas>
 
+      <SimulationHud>
+      <HudPanel label="Satellites">
+
       {/* Left Sidebar: Search & List */}
-      <aside className="absolute top-3 left-3 bottom-3 z-20 w-[275px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg flex flex-col overflow-hidden text-xs hidden sm:flex">
+      <aside className="absolute top-3 left-3 bottom-3 z-20 w-[275px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg flex flex-col overflow-hidden text-xs">
         <div className="p-3 border-b border-sky-400/12 space-y-2">
           <div className="flex items-center justify-between">
             <span className="font-display font-semibold text-white">Tracked Objects</span>
@@ -102,7 +108,7 @@ export default function SatelliteTrackerPage() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search name or NORAD..."
+              aria-label="Search satellites" placeholder="Search name or NORAD..."
               className="pl-8 h-8 text-xs"
             />
           </div>
@@ -122,8 +128,9 @@ export default function SatelliteTrackerPage() {
           </div>
         </div>
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
+          {!filtered.length && <p role="status">No matching satellites.</p>}
           {filtered.map((sat) => {
-            const active = sat.id === selectedId;
+            const active = sat.id === selectedSat.id;
             return (
               <button
                 key={sat.id}
@@ -144,8 +151,10 @@ export default function SatelliteTrackerPage() {
         </div>
       </aside>
 
+      </HudPanel>
+      <HudPanel label="Telemetry">
       {/* Right telemetry card */}
-      <aside className="absolute right-3 bottom-3 z-20 w-[300px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-3">
+      <aside className="absolute right-3 bottom-3 max-h-[calc(100%-24px)] overflow-y-auto z-20 w-[300px] max-w-[calc(100vw-24px)] glass-panel-strong rounded-lg p-3.5 text-xs space-y-3">
         <div className="flex items-start justify-between gap-2">
           <div>
             <div className="flex items-center gap-1.5">
@@ -157,11 +166,19 @@ export default function SatelliteTrackerPage() {
           </div>
         </div>
 
+        <p className="font-mono text-[10px] text-sky-200">
+          Epoch: {selectedSat.epochIso}
+          {selectedSat.downloadedAt && <><br />Downloaded: {selectedSat.downloadedAt}</>}
+        </p>
+        {selectedPos.error || !filtered.length ? (
+          <p role="alert">{selectedPos.error || 'Clear filters to resume tracking.'}</p>
+        ) : <>
         {selectedPos.isStale && (
           <div className="rounded border border-amber-400/30 bg-amber-500/10 p-2 flex items-start gap-2 text-[10px] text-amber-200">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5" />
             <span>
-              Using reference TLE epoch ({selectedSat.epochIso.slice(0, 10)}). Calculated position is an offline estimate; connect backend for live CelesTrak elements.
+              Stale orbital elements ({Math.floor(selectedPos.ageHours)} h from epoch; limit 72 h).
+              Position may be unreliable. {provenance === 'OFFLINE' && 'Offline demonstration only.'}
             </span>
           </div>
         )}
@@ -190,7 +207,7 @@ export default function SatelliteTrackerPage() {
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          <Button size="sm" variant={trackSelected ? 'default' : 'secondary'} className="h-8 text-[10px] flex-1" onClick={() => setTrackSelected((v) => !v)}>
+          <Button size="sm" variant={trackSelected ? 'default' : 'secondary'} className="h-8 text-[10px] flex-1" aria-pressed={trackSelected} onClick={() => setTrackSelected((v) => !v)}>
             <Crosshair className="h-3 w-3" /> {trackSelected ? 'Tracking' : 'Track'}
           </Button>
           <Button size="sm" variant={showOrbits ? 'secondary' : 'ghost'} className="h-8 text-[10px]" onClick={() => setShowOrbits((v) => !v)}>
@@ -201,6 +218,7 @@ export default function SatelliteTrackerPage() {
           </Button>
         </div>
 
+        </>}
         <div className="flex rounded border border-sky-400/20 overflow-hidden font-mono text-[10px]">
           {(['daylight', 'night', 'realistic'] as const).map((m) => (
             <button
@@ -220,6 +238,8 @@ export default function SatelliteTrackerPage() {
           SGP4 via Satellite.js · {sourceLabel}
         </div>
       </aside>
+      </HudPanel>
+      </SimulationHud>
     </div>
   );
 }
