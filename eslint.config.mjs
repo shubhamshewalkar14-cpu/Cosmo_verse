@@ -4,7 +4,9 @@ import globals from 'globals';
 import { defineConfig } from 'eslint/config';
 
 export default defineConfig(
-  { ignores: ['dist/**', 'public/**', '.baseline/**', 'coverage/**', 'playwright-report/**', 'test-results/**'] },
+  { ignores: ['dist/**', 'public/**', '.baseline/**', 'coverage/**', 'playwright-report/**', 'test-results/**',
+    'backend/.venv/**', '**/.pytest_cache/**', '**/__pycache__/**', '**/.mypy_cache/**',
+    '**/.ruff_cache/**', 'recordings/**', '.vite/**', '**/.env*', '**/cosmoverse.db*'] },
   {
     files: ['**/*.{ts,tsx,mts}'],
     extends: [js.configs.recommended, ts.configs.recommended],
