@@ -38,13 +38,13 @@ Windows, Node 24.12.0, Python 3.14 virtual environment, Chromium with software W
 | Check | Actual outcome |
 |---|---|
 | Clean npm install | 457 packages; Cesium postinstall copied runtime assets and notices |
-| TypeScript / ESLint | Forced project build passed; ESLint passed with zero warnings allowed |
+| TypeScript / ESLint | Final `npm run typecheck` and `npm run lint` passed; ESLint passed with zero warnings allowed |
 | Vitest 4.1.12 | 50/50 in 16 files; recovery cases deliberately throw and retry |
-| Python compile / pytest | Passed; 17/17 including local CRUD, public API isolation, CORS and slow upstream fallbacks. One Starlette TestClient/httpx deprecation warning |
+| Python compile / pytest | Final backend pytest run passed 18/18, including local CRUD, public API isolation, CORS and slow upstream fallbacks. One Starlette TestClient/httpx deprecation warning |
 | Production Playwright | 33/33 before and after tooling patches; final run 8.3 min, one worker |
 | Layout / mobile | 18 entries × 6 widths = 108 layout checks (360, 390, 768, 1024, 1366, 1920 px) on low graphics. Separate touch, modal focus and map interactions; pixel checks for rendered measurement and orbit lines at 390, 768 and 1366 px |
-| Production builds | Local build passed in 16.95 s. Independent clean Vercel-style build passed with placeholder HTTPS API origin; checked emitted origin, country data and Cesium workers. Large lazy chunk warning remains |
-| Hosting configuration | Parsed Render YAML, checked health path, root and automatic deployment setting. Frontend guard accepted an HTTPS origin and rejected empty, HTTP localhost, credential-bearing and /api values. No provider-side provisioning or live host test |
+| Production builds | Final local `npm run build` passed in 16.40 s. Independent clean Vercel-style build passed with placeholder HTTPS API origin; checked emitted origin, country data and Cesium workers. Large lazy chunk warning remains |
+| Hosting configuration / hosted checks | Vercel staging (Hobby) and Render staging (Free) are live; auto deployments remain off. Render health/database checks returned 200 and the Vercel CORS origin matched. The independent hosted 18-route run and isolated cold/warm texture checks are recorded above and in `docs/v3.2/staging/audit.json`. |
 
 ### Browser audit
 
