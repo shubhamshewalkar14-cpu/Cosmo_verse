@@ -2,7 +2,25 @@
 
 **28 December 2026 · `release/v3.2-experience` · Feature freeze**
 
-**Decision:** Ready for review and an approved staging deployment. Not deployed, not merged, and not verified on hosted infrastructure. No critical local regression remains known from this audit. The most important residual risks are slow imagery startup, low software-rendering throughput, and anonymous public service quotas.
+**Decision:** Staging deployed and browser-verified. Suitable for human PR review, not yet a production approval. No critical hosted regression remains known. Residual risks include free-tier cold starts, unavailable Gemini, occasional upstream fallback, large Cesium delivery, and device-specific rendering not covered by cloud Chromium.
+
+## Hosted staging verification (28 December 2026)
+
+- Frontend: [Vercel staging](https://cosmoverse-v32-staging.vercel.app), Ready on its separate Hobby project.
+- Backend: [Render health](https://cosmoverse-v32-staging.onrender.com/api/health), Live on Free. Health and database checks returned 200. Correct Vercel origin CORS was verified from the response header.
+- Hosted Chromium visited all 18 routes (landing + 17 modules, Earth Map included). The hosted audit log records no horizontal overflow at 1366, 390, and 360 px; route timing and JS sizes are in [audit.json](./docs/v3.2/staging/audit.json). Representative controls were exercised for planet switches, Galaxy, Black Hole, satellites, gravity, missions, events, exoplanets, stellar evolution, eclipse, surface, assistant, quiz, settings and mobile Solar System. Earth Map zoom/follow was exercised and its mobile measurement/layer panels opened.
+- Hosted evidence: [landing](./docs/v3.2/staging/landing.jpg), [dashboard](./docs/v3.2/staging/dashboard.jpg), [Solar System](./docs/v3.2/staging/solar-system.jpg), [Planet Explorer](./docs/v3.2/staging/planets.jpg), [Earth Map](./docs/v3.2/staging/earth-map.jpg), [Galaxy](./docs/v3.2/staging/galaxy.jpg), [Satellite Tracker](./docs/v3.2/staging/satellites.jpg), [mobile Solar System](./docs/v3.2/staging/mobile-solar-final.jpg), [mobile Earth Map](./docs/v3.2/staging/mobile-map-final.jpg).
+- Hosted API provenance: NeoWs was LIVE (7 items); APOD and satellite TLE were OFFLINE fallbacks; exoplanets were the verified offline snapshot; assistant used offline knowledge. Health reported Gemini not configured. No Gemini integration success is claimed.
+
+### Solar System texture investigation
+
+The initial all-route script logged 10 `ERR_CONNECTION_RESET` texture requests while the Solar System page was navigated away from after a short wait. Follow-up isolated this to the audit harness: it moved to the next route while planetary textures were still being requested, canceling those outstanding page requests. These were not 10 independently reproducible CDN resets.
+
+All 15 deployed texture URLs were then checked individually with HTTP HEAD: every response was 200, the JPEG/PNG content type matched its file, and content lengths matched the repository assets. Vercel returned cache HIT; textures use `public, max-age=0, must-revalidate`, so a fresh browser context received quick 304 revalidations from the warm edge cache. In a fresh Chromium context held on Solar System, all 15 texture requests completed, no texture request failed, one WebGL canvas rendered, and no page/console errors occurred. After reload (warm browser cache), all 15 assets were served from browser cache (zero response-body transfer reported), canvas remained present, and no request failed. The rendered Solar System screenshot is retained. No texture quality change or app concurrency change was warranted.
+
+### Hosted performance
+
+The single hosted audit sample reported route TTFB of 212–703 ms and FCP of 552–1,920 ms. This is one Chromium run against a free-tier Render API and Vercel CDN, not a multi-run benchmark. The Solar System dedicated cold-context pass had navigation load 739 ms and warm reload load 276 ms; its FCP measurements were 2,020 ms and 368 ms respectively. Texture request timings and transfer sizes are captured in the browser performance entries; first context responses revalidated at the CDN, while the warm browser cache reported 300 bytes per resource and decoded body size zero. Do not interpret those revalidation timings as full image download timings or promise device FPS.
 
 ## Recovered work and fixes
 

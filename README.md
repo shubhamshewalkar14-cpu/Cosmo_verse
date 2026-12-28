@@ -142,6 +142,13 @@ Copy `.env.example` (frontend) and `backend/.env.example` (backend). **Never put
 | `PUBLIC_DEPLOYMENT` | backend only | Set to `true` on public servers to omit the unauthenticated local demo bookmark/quiz routes. |
 | `SECRET_KEY` | backend only | Reserved setting; does not enable authentication. |
 
+## V3.2 staging demo
+
+- **Frontend:** [cosmoverse-v32-staging.vercel.app](https://cosmoverse-v32-staging.vercel.app)
+- **Backend health:** [cosmoverse-v32-staging.onrender.com/api/health](https://cosmoverse-v32-staging.onrender.com/api/health)
+
+Hosted on a separate Vercel Hobby project and Render Free service. Render sleeps when idle and uses ephemeral storage. Automatic Git deployments remain off; Gemini is not configured.
+
 ## Manual release: Vercel + Render
 
 These files prepare deployment, not approval. Do not create services or initiate a deployment without owner approval.

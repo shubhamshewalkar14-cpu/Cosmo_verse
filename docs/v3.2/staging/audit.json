@@ -1,0 +1,329 @@
+{
+  "base": "https://cosmoverse-v32-staging.vercel.app",
+  "backend": "https://cosmoverse-v32-staging.onrender.com",
+  "samples": [
+    {
+      "path": "/",
+      "errors": [],
+      "failures": [],
+      "api": [],
+      "actions": [],
+      "overflows": [],
+      "ttfbMs": 483,
+      "loadMs": 1119,
+      "fcpMs": 1920,
+      "canvases": 1,
+      "jsBytes": 402669
+    },
+    {
+      "path": "/dashboard",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200",
+        "/api/nasa/neo 200"
+      ],
+      "actions": [],
+      "overflows": [],
+      "ttfbMs": 622,
+      "loadMs": 955,
+      "fcpMs": 1004,
+      "canvases": 0,
+      "jsBytes": 121050
+    },
+    {
+      "path": "/solar-system",
+      "errors": [
+        "Failed to load resource: net::ERR_CONNECTION_RESET"
+      ],
+      "failures": [
+        "cosmoverse-v32-staging.vercel.app/textures/2k_stars_milky_way.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_sun.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_moon.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_mercury.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_venus_surface.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_venus_atmosphere.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_earth_daymap.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_earth_clouds.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_mars.jpg net::ERR_CONNECTION_RESET",
+        "cosmoverse-v32-staging.vercel.app/textures/2k_jupiter.jpg net::ERR_CONNECTION_RESET"
+      ],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "mobile Mars info",
+        "reload"
+      ],
+      "overflows": [],
+      "ttfbMs": 399,
+      "loadMs": 771,
+      "fcpMs": 816,
+      "canvases": 1,
+      "jsBytes": 385522
+    },
+    {
+      "path": "/planets",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Mars",
+        "Saturn",
+        "Earth"
+      ],
+      "overflows": [],
+      "ttfbMs": 330,
+      "loadMs": 853,
+      "fcpMs": 928,
+      "canvases": 1,
+      "jsBytes": 476151,
+      "textureCount": 15
+    },
+    {
+      "path": "/galaxy",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Andromeda"
+      ],
+      "overflows": [],
+      "ttfbMs": 221,
+      "loadMs": 478,
+      "fcpMs": 552,
+      "canvases": 1,
+      "jsBytes": 365513
+    },
+    {
+      "path": "/black-hole",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "M87*"
+      ],
+      "overflows": [],
+      "ttfbMs": 344,
+      "loadMs": 722,
+      "fcpMs": 736,
+      "canvases": 1,
+      "jsBytes": 365853
+    },
+    {
+      "path": "/satellites",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200",
+        "/api/satellites 200"
+      ],
+      "actions": [
+        "mobile Hubble telemetry"
+      ],
+      "overflows": [],
+      "ttfbMs": 326,
+      "loadMs": 1064,
+      "fcpMs": 1124,
+      "canvases": 1,
+      "jsBytes": 397559
+    },
+    {
+      "path": "/gravity-sandbox",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "presets"
+      ],
+      "overflows": [],
+      "ttfbMs": 212,
+      "loadMs": 573,
+      "fcpMs": 644,
+      "canvases": 1,
+      "jsBytes": 490751
+    },
+    {
+      "path": "/missions",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "ISRO (India)"
+      ],
+      "overflows": [],
+      "ttfbMs": 526,
+      "loadMs": 923,
+      "fcpMs": 996,
+      "canvases": 1,
+      "jsBytes": 370496
+    },
+    {
+      "path": "/events",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Meteor Showers"
+      ],
+      "overflows": [],
+      "ttfbMs": 241,
+      "loadMs": 576,
+      "fcpMs": 588,
+      "canvases": 0,
+      "jsBytes": 110250
+    },
+    {
+      "path": "/exoplanets",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Planet View"
+      ],
+      "overflows": [],
+      "ttfbMs": 413,
+      "loadMs": 908,
+      "fcpMs": 924,
+      "canvases": 1,
+      "jsBytes": 369001
+    },
+    {
+      "path": "/stellar-evolution",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "STAGE 03\nMain Sequence Star"
+      ],
+      "overflows": [],
+      "ttfbMs": 250,
+      "loadMs": 906,
+      "fcpMs": 980,
+      "canvases": 1,
+      "jsBytes": 359749
+    },
+    {
+      "path": "/eclipses",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Lunar Eclipse (Full Moon)"
+      ],
+      "overflows": [],
+      "ttfbMs": 357,
+      "loadMs": 966,
+      "fcpMs": 1044,
+      "canvases": 1,
+      "jsBytes": 366822
+    },
+    {
+      "path": "/surface",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Moon – South Polar Basin (Illustrat"
+      ],
+      "overflows": [],
+      "ttfbMs": 212,
+      "loadMs": 698,
+      "fcpMs": 772,
+      "canvases": 1,
+      "jsBytes": 359373
+    },
+    {
+      "path": "/assistant",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200",
+        "/api/assistant/chat 200"
+      ],
+      "actions": [
+        "Explain black holes and the Schwarz"
+      ],
+      "overflows": [],
+      "ttfbMs": 703,
+      "loadMs": 1263,
+      "fcpMs": 1200,
+      "canvases": 0,
+      "jsBytes": 119327
+    },
+    {
+      "path": "/encyclopedia",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Astronomy Quiz"
+      ],
+      "overflows": [],
+      "ttfbMs": 263,
+      "loadMs": 664,
+      "fcpMs": 620,
+      "canvases": 0,
+      "jsBytes": 114862
+    },
+    {
+      "path": "/settings",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200"
+      ],
+      "actions": [
+        "Medium\n\nBalanced visuals & smooth p"
+      ],
+      "overflows": [],
+      "ttfbMs": 227,
+      "loadMs": 1032,
+      "fcpMs": 1140,
+      "canvases": 0,
+      "jsBytes": 109214
+    },
+    {
+      "path": "/planets?body=earth&mode=map",
+      "errors": [],
+      "failures": [],
+      "api": [
+        "/api/health 200",
+        "/api/satellites 200"
+      ],
+      "actions": [
+        "zoom and follow",
+        "reload"
+      ],
+      "overflows": [],
+      "ttfbMs": 304,
+      "loadMs": 671,
+      "fcpMs": 680,
+      "canvases": 1,
+      "jsBytes": 1231766,
+      "source": "Satellite · Esri World Imagery · Natural Earth"
+    }
+  ]
+}
