@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/dashboard</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/solar-system</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/planets</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/planets?body=earth&amp;mode=map</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/galaxy</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/black-hole</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/satellites</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/gravity-sandbox</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/missions</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/events</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/exoplanets</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/stellar-evolution</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/eclipses</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/surface</loc></url>
+  <url><loc>https://cosmoverse-v32-staging.vercel.app/encyclopedia</loc></url>
+</urlset>
