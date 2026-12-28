@@ -1,7 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as Cesium from 'cesium';
-import 'cesium/Build/Cesium/Widgets/widgets.css';
+import 'cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css';
+import { installLayers, type CountryFeature } from './mapLayers';
+import { geocodePlace } from './geocoding';
+import { useSettingsStore } from '@/store/useSettingsStore';
 import {
   Search,
   Globe,
@@ -33,17 +36,6 @@ if (typeof window !== 'undefined') {
 // Session-only camera memory: no coordinates sent to the URL or storage.
 let lastView: { destination: Cesium.Cartesian3; orientation: { direction: Cesium.Cartesian3; up: Cesium.Cartesian3 } } | undefined;
 
-interface CountryFeature {
-  name: string;
-  iso: string;
-  continent: string;
-  subregion: string;
-  population?: string;
-  popYear?: string;
-  lat: number;
-  lon: number;
-}
-
 interface SelectedInfo {
   title: string;
   kind: string;
@@ -64,8 +56,10 @@ let lastSelection: SelectedInfo | undefined;
 
 export default function EarthMapExplorer() {
   const navigate = useNavigate();
+  const [failed, setFailed] = useState(false);
+  const copyTimer = useRef<number>();
   const containerRef = useRef<HTMLDivElement>(null);
-  const viewerRef = useRef<Cesium.Viewer | null>(null);
+  const viewerRef = useRef<Cesium.CesiumWidget | null>(null);
   const countriesDsRef = useRef<Cesium.GeoJsonDataSource | null>(null);
   const gridEntitiesRef = useRef<Cesium.Entity[]>([]);
   const placeEntitiesRef = useRef<Cesium.Entity[]>([]);
@@ -122,21 +116,12 @@ export default function EarthMapExplorer() {
   // Initialize CesiumJS Viewer once
   useEffect(() => {
     if (!containerRef.current) return;
-    let disposed = false;
+    const quality = useSettingsStore.getState().graphicsQuality;
     let renderFrame = 0;
     if (window.innerWidth < 1024) mapRef.current?.scrollIntoView({ block: 'nearest' });
 
-    const viewer = new Cesium.Viewer(containerRef.current, {
-      animation: false,
-      timeline: false,
-      baseLayerPicker: false,
-      geocoder: false,
-      homeButton: false,
-      infoBox: false,
-      navigationHelpButton: false,
-      sceneModePicker: false,
-      selectionIndicator: false,
-      fullscreenButton: false,
+    const viewer = new Cesium.CesiumWidget(containerRef.current, {
+      showRenderLoopErrors: false,
       skyAtmosphere: new Cesium.SkyAtmosphere(),
       baseLayer: false,
       terrain: undefined, // Basic ellipsoid globe (zero paid Ion token required)
@@ -158,130 +143,25 @@ export default function EarthMapExplorer() {
     });
 
     viewerRef.current = viewer;
+    // Cesium uses CSS pixels by default. Bound fragment work on large displays.
+    const adapt = () => {
+      const pixels = viewer.canvas.clientWidth * viewer.canvas.clientHeight;
+      const budget = { low: 600000, medium: 1500000, high: 2600000, ultra: 4200000 }[quality];
+      viewer.resolutionScale = Math.min(quality === 'low' ? 0.8 : 1, Math.sqrt(budget / Math.max(1, pixels)));
+      viewer.resize();
+      viewer.scene.requestRender();
+    };
+    const observer = new ResizeObserver(adapt);
+    observer.observe(containerRef.current);
+    adapt();
+    const offError = viewer.scene.renderError.addEventListener(() => setFailed(true));
 
-    // Load local Natural Earth 110m Country Boundaries (CC0 Public Domain)
-    Cesium.GeoJsonDataSource.load('/data/countries.geojson', {
-      stroke: Cesium.Color.fromCssColorString('#38bdf8').withAlpha(0.58),
-      fill: Cesium.Color.fromCssColorString('#0ea5e9').withAlpha(0.03),
-      strokeWidth: 1.2,
-      clampToGround: false,
-    })
-      .then((ds) => {
-        if (disposed || viewer.isDestroyed()) return;
-        viewer.dataSources.add(ds);
-        countriesDsRef.current = ds;
-        viewer.scene.requestRender();
 
-        const parsed: CountryFeature[] = [];
-        const seen = new Set<string>();
-        ds.entities.values.forEach((entity) => {
-          const props = entity.properties;
-          if (!props) return;
-          const name = String(props.NAME?.getValue() || props.ADMIN?.getValue() || '');
-          if (!name || seen.has(name)) return;
-          seen.add(name);
-          const iso = String(props.ISO_A3?.getValue() || props.ADM0_A3?.getValue() || '');
-          const continent = String(props.CONTINENT?.getValue() || 'Unknown');
-          const subregion = String(props.SUBREGION?.getValue() || 'Not Available');
-          const popVal = props.POP_EST?.getValue();
-          const popYear = props.POP_YEAR?.getValue();
-          const labelX = Number(props.LABEL_X?.getValue());
-          const labelY = Number(props.LABEL_Y?.getValue());
-          const lat = Number.isFinite(labelY) ? labelY : 0;
-          const lon = Number.isFinite(labelX) ? labelX : 0;
-          parsed.push({
-            name,
-            iso: iso === '-99' ? '' : iso,
-            continent,
-            subregion,
-            population: Number.isFinite(Number(popVal)) ? Number(popVal).toLocaleString() : undefined,
-            popYear: popYear ? String(popYear) : undefined,
-            lat,
-            lon,
-          });
-        });
-        parsed.sort((a, b) => a.name.localeCompare(b.name));
-        setCountries(parsed);
-      })
-      .catch(() => {
-        if (!disposed) setBoundaryError(true);
-      });
-
-    // Add Lat/Lon graticule grid (every 30 degrees)
-    const grids: Cesium.Entity[] = [];
-    for (let lat = -60; lat <= 60; lat += 30) {
-      const coords: number[] = [];
-      for (let lon = -180; lon <= 180; lon += 10) coords.push(lon, lat);
-      grids.push(
-        viewer.entities.add({
-          polyline: {
-            positions: Cesium.Cartesian3.fromDegreesArray(coords),
-            width: lat === 0 ? 1.4 : 0.7,
-            material: Cesium.Color.fromCssColorString(lat === 0 ? '#22d3ee' : '#38bdf8').withAlpha(lat === 0 ? 0.35 : 0.14),
-          },
-        })
-      );
-    }
-    for (let lon = -180; lon < 180; lon += 30) {
-      const coords: number[] = [];
-      for (let lat = -85; lat <= 85; lat += 10) coords.push(lon, lat);
-      grids.push(
-        viewer.entities.add({
-          polyline: {
-            positions: Cesium.Cartesian3.fromDegreesArray(coords),
-            width: lon === 0 ? 1.4 : 0.7,
-            material: Cesium.Color.fromCssColorString(lon === 0 ? '#22d3ee' : '#38bdf8').withAlpha(lon === 0 ? 0.32 : 0.14),
-          },
-        })
-      );
-    }
+    const { grids, placeEnts } = installLayers(viewer, (ds, parsed) => {
+      countriesDsRef.current = ds;
+      setCountries(parsed);
+    }, () => setBoundaryError(true));
     gridEntitiesRef.current = grids;
-
-    // Add hierarchical City, Mountain, Landmark & Ocean markers
-    const placeEnts: Cesium.Entity[] = EARTH_PLACES.map((place) => {
-      const isOcean = place.kind === 'ocean';
-      const isMountain = place.kind === 'mountain';
-      const isIndia = place.country === 'India';
-      const color = isOcean
-        ? '#7dd3fc'
-        : isMountain
-          ? '#fde68a'
-          : place.kind === 'landmark'
-            ? '#c084fc'
-            : isIndia
-              ? '#22d3ee'
-              : '#38bdf8';
-
-      const maxDist = place.tier === 1 ? 35000000 : place.tier === 2 ? 9500000 : 3500000;
-
-      const ent = viewer.entities.add({
-        id: `place-${place.id}`,
-        name: place.name,
-        position: Cesium.Cartesian3.fromDegrees(place.lon, place.lat, isMountain ? 4000 : 0),
-        point: isOcean
-          ? undefined
-          : {
-              pixelSize: place.tier === 1 ? 6 : 5,
-              color: Cesium.Color.fromCssColorString(color),
-              outlineColor: Cesium.Color.fromCssColorString('#020617'),
-              outlineWidth: 1.5,
-              distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
-            },
-        label: {
-          text: isOcean ? place.name.toUpperCase() : place.name,
-          font: isOcean ? '600 10px "JetBrains Mono", monospace' : '500 11px "Inter", sans-serif',
-          fillColor: Cesium.Color.fromCssColorString(isOcean ? '#93c5fd' : '#f1f5f9').withAlpha(isOcean ? 0.65 : 0.94),
-          outlineColor: Cesium.Color.fromCssColorString('#020617'),
-          outlineWidth: 2.5,
-          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-          verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
-          pixelOffset: new Cesium.Cartesian2(0, isOcean ? 0 : -10),
-          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, maxDist),
-        },
-        properties: { placeId: place.id },
-      });
-      return ent;
-    });
     placeEntitiesRef.current = placeEnts;
 
     // Click handler for places & countries
@@ -380,7 +260,11 @@ export default function EarthMapExplorer() {
     document.addEventListener('fullscreenchange', fullscreenChanged);
 
     return () => {
-      disposed = true;
+      observer.disconnect();
+      offError();
+      gridEntitiesRef.current = [];
+      placeEntitiesRef.current = [];
+      clearTimeout(copyTimer.current);
       geocode.current?.abort();
       lastView = {
         destination: viewer.camera.positionWC.clone(),
@@ -527,12 +411,7 @@ export default function EarthMapExplorer() {
     setOnlineSearching(true);
     setGeoStatus(null);
     try {
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(q)}`,
-        { headers: { Accept: 'application/json' }, signal: controller.signal }
-      );
-      if (!res.ok) throw new Error('Geocoder unavailable');
-      const rows = (await res.json()) as Array<{ display_name: string; lat: string; lon: string; type?: string }>;
+      const rows = await geocodePlace(q, controller.signal);
       if (controller.signal.aborted) return;
       if (!rows.length) {
         setGeoStatus('No matching location found.');
@@ -571,8 +450,10 @@ export default function EarthMapExplorer() {
       return;
     }
     setGeoStatus('Requesting location permission...');
+    const owner = viewerRef.current;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (owner !== viewerRef.current) return;
         const { latitude, longitude } = pos.coords;
         dropSearchPin(latitude, longitude, 'My Location');
         flyTo(latitude, longitude, 160000, -55);
@@ -594,7 +475,8 @@ export default function EarthMapExplorer() {
     if (!selected) return;
     void navigator.clipboard?.writeText(`${selected.lat.toFixed(5)}, ${selected.lon.toFixed(5)}`);
     setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
+    clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
   const toggleFullscreen = async () => {
@@ -625,6 +507,7 @@ export default function EarthMapExplorer() {
     return { places, countries: cntry, isCoord: Boolean(parseLatLonInput(searchQuery)) };
   }, [searchQuery, countries]);
 
+  if (failed) throw new Error('Earth Map WebGL rendering stopped');
   // Subtle dynamic scale bar approximation based on camera altitude
   const scaleKm = Math.max(1, Math.round(hud.altitudeKm * 0.14));
 
@@ -634,6 +517,7 @@ export default function EarthMapExplorer() {
       {/* CesiumJS Globe Container */}
       <div ref={containerRef} className="h-full w-full" />
 
+      {imagery.pending && <div role="status" className="pointer-events-none absolute inset-0 grid place-items-center"><span className="glass-panel-strong rounded px-4 py-2 text-xs">Preparing globe imagery…</span></div>}
       {/* Top Left Floating Search Bar */}
       <div className="absolute top-3 left-3 z-30 w-[310px] max-w-[calc(100%-24px)] space-y-1.5">
         <form

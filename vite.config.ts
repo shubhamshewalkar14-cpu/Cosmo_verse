@@ -12,16 +12,8 @@ export default defineConfig({
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
-          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'],
-          'charts-vendor': ['recharts'],
-          'motion-vendor': ['framer-motion'],
-        },
-      },
-    },
+    // Let Rollup split by actual import graph. Manual vendor buckets pulled
+    // shared helpers (and with them charts and Three) into every route.
   },
   worker: {
     format: 'es',

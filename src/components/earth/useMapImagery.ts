@@ -22,7 +22,7 @@ async function providerFor(source: Source): Promise<Cesium.ImageryProvider> {
 }
 
 // Register after the viewer setup effect. A single owner swaps and destroys layers.
-export function useMapImagery(ref: RefObject<Cesium.Viewer>) {
+export function useMapImagery(ref: RefObject<Pick<Cesium.CesiumWidget, 'isDestroyed' | 'scene' | 'imageryLayers'>>) {
   const [request, setRequest] = useState<{ source: Source; fallback: boolean }>({
     source: 'satellite', fallback: false,
   });
