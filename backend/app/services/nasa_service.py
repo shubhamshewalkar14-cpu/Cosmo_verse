@@ -1,5 +1,6 @@
 """NASA public API integration with TTL caching and honest fallback."""
 
+import asyncio
 from datetime import datetime, timezone
 import logging
 import httpx
@@ -8,6 +9,9 @@ from app.cache import api_cache
 from app.data.catalog import FALLBACK_NEO
 
 logger = logging.getLogger("cosmoverse.nasa")
+
+# Leave time for the fallback to reach the browser before its 4.5 s deadline.
+UPSTREAM_SECONDS = 3.5
 
 
 async def get_apod() -> dict:
@@ -21,7 +25,7 @@ async def get_apod() -> dict:
     fetched_at = datetime.now(timezone.utc).isoformat()
 
     try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
+        async with asyncio.timeout(UPSTREAM_SECONDS), httpx.AsyncClient(timeout=UPSTREAM_SECONDS) as client:
             resp = await client.get(url, params=params)
             resp.raise_for_status()
             data = resp.json()
@@ -59,6 +63,8 @@ async def get_apod() -> dict:
 async def get_neo_feed() -> dict:
     cached = api_cache.get("nasa:neo")
     if cached:
+        if cached["provenance"] == "OFFLINE":
+            return cached
         return {**cached, "provenance": "CACHED",
                 "items": [{**item, "provenance": "CACHED"} for item in cached["items"]]}
 
@@ -68,7 +74,7 @@ async def get_neo_feed() -> dict:
     params = {"start_date": today, "end_date": today, "api_key": settings.nasa_api_key}
 
     try:
-        async with httpx.AsyncClient(timeout=6.0) as client:
+        async with asyncio.timeout(UPSTREAM_SECONDS), httpx.AsyncClient(timeout=UPSTREAM_SECONDS) as client:
             resp = await client.get(url, params=params)
             resp.raise_for_status()
             payload = resp.json()
@@ -100,8 +106,10 @@ async def get_neo_feed() -> dict:
             return result
     except Exception as exc:
         logger.warning("NASA NeoWs unavailable: %s", type(exc).__name__)
-        return {
+        fallback = {
             "items": FALLBACK_NEO,
             "provenance": "OFFLINE",
             "source": "Bundled JPL CNEOS Reference (Offline Fallback)",
         }
+        api_cache.set("nasa:neo", fallback, ttl=60)
+        return fallback

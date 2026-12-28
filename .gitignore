@@ -19,8 +19,15 @@ backend/app/data/exoplanets_cache.json
 .env
 .env.local
 backend/.env
-cosmoverse.db
-cosmoverse.db-*
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite*-wal
+*.sqlite*-shm
+*.sqlite*-journal
+.vercel/
+*.tmp
 .pytest_cache/
 
 # OS / Editor

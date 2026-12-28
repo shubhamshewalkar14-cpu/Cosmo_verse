@@ -52,7 +52,10 @@ app.include_router(catalog.router)
 app.include_router(external.router)
 app.include_router(exoplanets.router)
 app.include_router(assistant.router)
-app.include_router(user.router)
+# The local demo CRUD routes accept arbitrary user IDs, not authenticated
+# identities. The public UI stores progress locally and needs none of them.
+if not settings.public_deployment:
+    app.include_router(user.router)
 
 
 @app.get("/")

@@ -118,6 +118,8 @@ class ExoplanetCatalogStore:
         self.provenance: str = "CACHED"
         self.source: str = "Verified Local NASA Fallback"
         self._loaded_at: float = 0.0
+        self._syncing = False
+        self._last_attempt: float = 0.0
         self._load_disk_or_fallback()
 
     def _load_disk_or_fallback(self) -> None:
@@ -144,6 +146,12 @@ class ExoplanetCatalogStore:
         if not force and self._loaded_at and (now_ts - self._loaded_at) < CACHE_TTL_SECONDS and self.provenance == "LIVE":
             return self.meta()
 
+        # Even forced public refreshes share a process-wide cooldown. Keep
+        # serving the current snapshot during an upstream outage or slow sync.
+        if self._syncing or now_ts - self._last_attempt < 60:
+            return self.meta()
+        self._syncing = True
+        self._last_attempt = now_ts
         try:
             async with httpx.AsyncClient(timeout=18.0) as client:
                 count_res = await client.get(TAP_URL, params={"query": TAP_COUNT_QUERY, "format": "json"})
@@ -191,6 +199,8 @@ class ExoplanetCatalogStore:
             logger.info("Synced %d exoplanets (total confirmed: %d) from NASA TAP API.", len(normalized), total)
         except Exception as exc:
             logger.warning("NASA Exoplanet Archive sync failed: %s", exc)
+        finally:
+            self._syncing = False
 
         return self.meta()
 
