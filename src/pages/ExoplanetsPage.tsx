@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useBackend } from '@/lib/backend';
+import React, { useRef, useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { OrbitControls } from '@react-three/drei';
 import {
@@ -55,6 +56,7 @@ function PlanetThumbnail({ planet }: { planet: ExoplanetRecord }) {
 }
 
 export default function ExoplanetsPage() {
+  const recovery = useBackend(s => s.recovery);
   const navigate = useNavigate();
   const setContextLabel = useExplorerStore((s) => s.setContextLabel);
 
@@ -94,7 +96,10 @@ export default function ExoplanetsPage() {
     return () => window.clearTimeout(t);
   }, [search]);
 
+  const pending = useRef<AbortController>();
   const loadCatalog = useCallback(async () => {
+    pending.current?.abort();
+    const controller = pending.current = new AbortController();
     setLoading(true);
     try {
       const res = await fetchExoplanets({
@@ -105,16 +110,17 @@ export default function ExoplanetsPage() {
         planetClass,
         sortBy,
         sortDir,
-      });
-      setData(res);
+      }, controller.signal);
+      if (!controller.signal.aborted) setData(res);
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [page, debouncedSearch, method, planetClass, sortBy, sortDir]);
 
   useEffect(() => {
     loadCatalog();
-  }, [loadCatalog]);
+    return () => pending.current?.abort();
+  }, [loadCatalog, recovery]);
 
   useEffect(() => {
     setContextLabel(`${selected.pl_name} (Exoplanet)`);

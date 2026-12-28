@@ -7,14 +7,15 @@ import { FpsMonitor } from '@/components/shared/FpsMonitor';
 import { useSettingsStore } from '@/store/useSettingsStore';
 import { useProgressStore } from '@/store/useProgressStore';
 import { useExplorerStore } from '@/store/useExplorerStore';
-import { checkBackendHealth } from '@/lib/apiClient';
+import { monitorBackend, retryBackend, useBackend } from '@/lib/backend';
 import { soundEngine } from '@/lib/sound';
 import { cn } from '@/lib/utils';
 
 export function AppShell() {
   const drawer = useRef<HTMLDialogElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const status = useBackend(s => s.status);
+  const backendOnline = status === 'API connected';
   const location = useLocation();
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   const backgroundAudio = useSettingsStore((s) => s.backgroundAudio);
@@ -40,35 +41,16 @@ export function AppShell() {
     };
   }, [backgroundAudio]);
 
-  const refreshHealth = () => {
-    checkBackendHealth().then((h) => setBackendOnline(h.status === 'ok'));
-  };
+  useEffect(monitorBackend, []);
 
   useEffect(() => {
-    let active = true;
-    checkBackendHealth().then((h) => {
-      if (active) setBackendOnline(h.status === 'ok');
-    });
-    const pollId = window.setInterval(() => {
-      if (document.hidden) return;
-      checkBackendHealth().then((h) => {
-        if (active) setBackendOnline(h.status === 'ok');
-      });
-    }, 30000);
-    document.addEventListener('visibilitychange', refreshHealthOnReturn);
-    function refreshHealthOnReturn() {
-      if (!document.hidden) refreshHealth();
-    }
     const handler = () => setIsFullscreen(document.fullscreenElement === document.documentElement);
     const desktop = window.matchMedia('(min-width: 1024px)');
     const closeDrawer = () => drawer.current?.close();
     desktop.addEventListener('change', closeDrawer);
     document.addEventListener('fullscreenchange', handler);
     return () => {
-      active = false;
-      document.removeEventListener('visibilitychange', refreshHealthOnReturn);
       desktop.removeEventListener('change', closeDrawer);
-      window.clearInterval(pollId);
       document.removeEventListener('fullscreenchange', handler);
     };
   }, []);
@@ -142,21 +124,21 @@ export function AppShell() {
             </span>
             <button
               type="button"
-              onClick={refreshHealth}
+              onClick={() => void retryBackend()}
+              disabled={status !== 'Service unavailable'}
+              aria-label={status === 'Service unavailable' ? 'Retry Backend' : status}
               className={cn(
                 'inline-flex items-center justify-center gap-1.5 rounded px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider border transition-opacity hover:opacity-85 focus-ring',
                 backendOnline
                   ? 'border-emerald-400/30 bg-emerald-500/10 text-emerald-300'
                   : 'border-amber-400/25 bg-amber-500/10 text-amber-200'
               )}
-              title={
-                backendOnline === null ? 'Checking API' : backendOnline
-                  ? 'FastAPI backend connected (click to re-check)'
-                  : 'FastAPI unreachable; data sources vary by module (click to retry)'
-              }
+              title={status === 'Service unavailable' ? 'Service unavailable · Retry Backend' : status}
             >
               {backendOnline ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
-              <span className="hidden sm:inline">{backendOnline === null ? 'Checking API' : backendOnline ? 'API Connected' : 'API unavailable'}</span>
+              <span className="hidden sm:inline">{status}</span>
+              {status === 'Service unavailable' && <span className="normal-case">Retry Backend</span>}
+              <span className="sr-only sm:hidden">{status}</span>
             </button>
 
             <button

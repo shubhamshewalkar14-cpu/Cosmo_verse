@@ -1,3 +1,4 @@
+import { useBackend } from '@/lib/backend';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -32,7 +33,9 @@ import { useExplorerStore } from '@/store/useExplorerStore';
 import { useProgressStore } from '@/store/useProgressStore';
 
 export default function MissionControlPage() {
+  const recovery = useBackend(s => s.recovery);
   const navigate = useNavigate();
+  const [missingImage, setMissingImage] = useState('');
   const [apod, setApod] = useState<ApodResponse | null>(null);
   const [neo, setNeo] = useState<{ items: NeoRecord[]; provenance: 'LIVE' | 'CACHED' | 'HISTORICAL' | 'OFFLINE'; source: string }>({
     items: [],
@@ -46,10 +49,13 @@ export default function MissionControlPage() {
   const unlockedAchievements = useProgressStore((s) => s.unlockedAchievements);
 
   useEffect(() => {
-    fetchApod().then(setApod);
-    fetchNeoData().then(setNeo);
+    const controller = new AbortController();
+    const { signal } = controller;
+    fetchApod(signal).then(value => !signal.aborted && setApod(value));
+    fetchNeoData(signal).then(value => !signal.aborted && setNeo(value));
     fetchSpaceNews().then(setNews);
-  }, []);
+    return () => controller.abort();
+  }, [recovery]);
 
   const featuredPlanet = SOLAR_SYSTEM_DATA.find((b) => b.id === 'saturn')!;
   const featuredMissions = SPACE_MISSIONS.filter((m) => ['chandrayaan-3', 'jwst', 'aditya-l1'].includes(m.id));
@@ -142,7 +148,11 @@ export default function MissionControlPage() {
             {apod?.url && apod.media_type === 'image' ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
                 <div className="md:col-span-2 overflow-hidden rounded-md border border-sky-400/20 bg-black">
-                  <img src={apod.url} alt={apod.title} className="h-48 w-full object-cover md:h-full" />
+                  {missingImage === apod.url ? (
+                    <button className="p-5 text-sm text-sky-300" onClick={() => setMissingImage('')}>
+                      Image unavailable · Retry
+                    </button>
+                  ) : <img src={apod.url} alt={apod.title} onError={() => setMissingImage(apod.url)} className="h-48 w-full object-cover md:h-full" />}
                 </div>
                 <div className="md:col-span-3 flex flex-col justify-between">
                   <div>

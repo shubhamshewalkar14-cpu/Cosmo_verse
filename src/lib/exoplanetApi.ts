@@ -1,7 +1,7 @@
 import type { ExoplanetClass, ExoplanetQueryResponse, ExoplanetRecord } from '@/types/exoplanet';
 import { OFFLINE_EXOPLANETS } from '@/data/exoplanetsOffline';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').replace(/\/$/, '');
+import { request } from './backend';
 
 export interface ExoplanetQueryParams {
   page?: number;
@@ -15,7 +15,7 @@ export interface ExoplanetQueryParams {
   sortDir?: 'asc' | 'desc';
 }
 
-export async function fetchExoplanets(params: ExoplanetQueryParams): Promise<ExoplanetQueryResponse> {
+export async function fetchExoplanets(params: ExoplanetQueryParams, signal?: AbortSignal): Promise<ExoplanetQueryResponse> {
   const qs = new URLSearchParams();
   qs.set('page', String(params.page ?? 1));
   qs.set('limit', String(params.limit ?? 24));
@@ -27,12 +27,8 @@ export async function fetchExoplanets(params: ExoplanetQueryParams): Promise<Exo
   if (params.sortBy) qs.set('sort_by', params.sortBy);
   if (params.sortDir) qs.set('sort_dir', params.sortDir);
 
-  const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 16000);
   try {
-    const res = await fetch(`${API_BASE}/api/exoplanets?${qs.toString()}`, { signal: controller.signal });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    return (await res.json()) as ExoplanetQueryResponse;
+    return await request<ExoplanetQueryResponse>(`/api/exoplanets?${qs}`, { signal }, 16000);
   } catch {
     // Graceful verified offline fallback
     const q = (params.search || '').trim().toLowerCase();
@@ -70,15 +66,13 @@ export async function fetchExoplanets(params: ExoplanetQueryParams): Promise<Exo
       classes: ['Gas Giant', 'Hot Jupiter', 'Rocky', 'Sub-Neptune', 'Super-Earth'],
       items: items.slice((page - 1) * limit, page * limit),
     };
-  } finally {
-    window.clearTimeout(timer);
   }
 }
 
 export async function triggerExoplanetSync(): Promise<boolean> {
   try {
-    const res = await fetch(`${API_BASE}/api/exoplanets/sync`, { method: 'POST' });
-    return res.ok;
+    await request('/api/exoplanets/sync', { method: 'POST' }, 30000);
+    return true;
   } catch {
     return false;
   }

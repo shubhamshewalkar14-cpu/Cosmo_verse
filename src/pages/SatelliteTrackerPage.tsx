@@ -1,3 +1,4 @@
+import { useBackend } from '@/lib/backend';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Crosshair, AlertTriangle, Globe2, Orbit } from 'lucide-react';
 import { SimulationHud, HudPanel } from '@/components/shared/SimulationHud';
@@ -24,6 +25,7 @@ const CATEGORIES: Array<{ id: 'all' | SatelliteCategory; label: string }> = [
 ];
 
 export default function SatelliteTrackerPage() {
+  const recovery = useBackend(s => s.recovery);
   const [satellites, setSatellites] = useState<SatelliteRecord[]>(BUNDLED_SATELLITES);
   const [provenance, setProvenance] = useState<'LIVE' | 'CACHED' | 'OFFLINE'>('OFFLINE');
   const [sourceLabel, setSourceLabel] = useState('Bundled demonstration elements');
@@ -38,12 +40,15 @@ export default function SatelliteTrackerPage() {
   const setContextLabel = useExplorerStore((s) => s.setContextLabel);
 
   useEffect(() => {
-    fetchSatellites().then((res) => {
+    const controller = new AbortController();
+    fetchSatellites(controller.signal).then((res) => {
+      if (controller.signal.aborted) return;
       setSatellites(res.items);
       setProvenance(res.provenance);
       setSourceLabel(res.source);
     });
-  }, []);
+    return () => controller.abort();
+  }, [recovery]);
 
   // Re-propagate positions once per second
   useEffect(() => {
