@@ -45,6 +45,23 @@ def test_sync_outage_preserves_snapshot_and_limits_retries(monkeypatch, tmp_path
     assert calls == [exoplanet_service.TAP_URL]
 
 
+def test_slow_catalog_returns_snapshot_within_combined_budget(monkeypatch, tmp_path):
+    async def slow(client, url, **kwargs):
+        await asyncio.sleep(10)
+
+    monkeypatch.setattr(exoplanet_service, "CACHE_FILE", tmp_path / "cache.json")
+    monkeypatch.setattr(exoplanet_service, "CATALOG_FETCH_SECONDS", 0.05)
+    monkeypatch.setattr(exoplanet_service, "MANUAL_SYNC_SECONDS", 0.05)
+    monkeypatch.setattr(httpx.AsyncClient, "get", slow)
+    for force in (False, True):
+        store = exoplanet_service.ExoplanetCatalogStore()
+        snapshot = store.meta()
+        result = asyncio.run(asyncio.wait_for(store.sync_from_nasa(force=force), timeout=2))
+        assert result == snapshot
+        assert result["provenance"] == "OFFLINE"
+        assert not store._syncing
+
+
 def test_public_api(tmp_path):
     env = dict(os.environ, PUBLIC_DEPLOYMENT="true",
                CORS_ORIGINS="https://example.org",

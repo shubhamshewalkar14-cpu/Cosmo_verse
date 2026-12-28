@@ -1,5 +1,6 @@
 """NASA Exoplanet Archive TAP API integration (pscomppars) with caching, filtering, and verified offline fallback."""
 
+import asyncio
 from datetime import datetime, timezone
 import json
 import logging
@@ -13,6 +14,9 @@ logger = logging.getLogger("cosmoverse.exoplanets")
 TAP_URL = "https://exoplanetarchive.ipac.caltech.edu/TAP/sync"
 CACHE_FILE = Path(__file__).resolve().parent.parent / "data" / "exoplanets_cache.json"
 CACHE_TTL_SECONDS = 6 * 3600  # 6 hours
+# Bound both TAP calls together, below the browser's 16 s / 30 s deadlines.
+CATALOG_FETCH_SECONDS = 9
+MANUAL_SYNC_SECONDS = 25
 
 TAP_COUNT_QUERY = "select count(*) as total from pscomppars"
 # Fetch curated rich set (most famous + recent + diverse multi-planet systems) up to 2500 rows for snappy search/filtering
@@ -153,7 +157,8 @@ class ExoplanetCatalogStore:
         self._syncing = True
         self._last_attempt = now_ts
         try:
-            async with httpx.AsyncClient(timeout=18.0) as client:
+            budget = MANUAL_SYNC_SECONDS if force else CATALOG_FETCH_SECONDS
+            async with asyncio.timeout(budget), httpx.AsyncClient(timeout=18.0) as client:
                 count_res = await client.get(TAP_URL, params={"query": TAP_COUNT_QUERY, "format": "json"})
                 count_res.raise_for_status()
                 count_json = count_res.json()
@@ -198,7 +203,7 @@ class ExoplanetCatalogStore:
 
             logger.info("Synced %d exoplanets (total confirmed: %d) from NASA TAP API.", len(normalized), total)
         except Exception as exc:
-            logger.warning("NASA Exoplanet Archive sync failed: %s", exc)
+            logger.warning("NASA Exoplanet Archive sync failed: %s", type(exc).__name__)
         finally:
             self._syncing = False
 
