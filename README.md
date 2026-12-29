@@ -149,6 +149,12 @@ Copy `.env.example` (frontend) and `backend/.env.example` (backend). **Never put
 
 Hosted on a separate Vercel Hobby project and Render Free service. Render sleeps when idle and uses ephemeral storage. Automatic Git deployments remain off; Gemini is not configured.
 
+## Google Search Console and indexing
+
+The landing HTML includes Google ownership verification, Open Graph/Twitter metadata, and WebSite/SoftwareApplication structured data. Public route titles, descriptions, canonicals, and robots directives are updated for the active React route. [`public/robots.txt`](./public/robots.txt) allows crawling and points to [`public/sitemap.xml`](./public/sitemap.xml).
+
+After an approved staging deployment, follow the [Search Console verification and indexing guide](./docs/SEO_GOOGLE_SEARCH_CONSOLE.md). The sitemap is a discovery hint; Google controls crawling and indexing, so submission does not guarantee rankings or immediate inclusion. If the staging hostname changes, update the absolute sitemap and static social metadata URLs while retaining the ownership meta tag.
+
 ## Manual release: Vercel + Render
 
 These files prepare deployment, not approval. Do not create services or initiate a deployment without owner approval.

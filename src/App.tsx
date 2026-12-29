@@ -3,6 +3,7 @@ import { loadModule, RouteView } from '@/components/layout/Recovery';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { LoadingScreen } from '@/components/layout/LoadingScreen';
+import { SeoMetadata } from '@/components/seo/SeoMetadata';
 
 // Route-level code splitting for fast initial load
 const LandingPage = loadModule(() => import('@/pages/LandingPage'));
@@ -26,6 +27,7 @@ const SurfaceExplorerPage = loadModule(() => import('@/pages/SurfaceExplorerPage
 export function App() {
   return (
     <BrowserRouter>
+      <SeoMetadata />
       <Suspense fallback={<LoadingScreen label="Loading CosmoVerse Module..." />}>
         <Routes>
           <Route path="/" element={<RouteView><LandingPage /></RouteView>} />

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cosmoverse-v32-staging.vercel.app/sitemap.xml
